@@ -145,11 +145,22 @@ export function parseKvPairs(text: string): Record<string, string | number | boo
     i = sp < 0 ? n : sp + 1;
     if (token === 'true') out[key] = true;
     else if (token === 'false') out[key] = false;
-    else if (/^-?\d+(\.\d+)?$/.test(token) && !/^0\d/.test(token)) out[key] = Number(token);
+    else if (NUMERIC_KEYS.has(key) && /^-?\d+(\.\d+)?$/.test(token)) out[key] = Number(token);
     else out[key] = token;
   }
   return out;
 }
+
+/**
+ * The fields the bench logs as numbers. Everything else stays text in the
+ * key=value reader, so that "sw=9000", "type=40" or "status=200" — strings in
+ * the JSON file — read the same in both formats.
+ */
+const NUMERIC_KEYS = new Set([
+  'seq', 'channel', 'duration_ms', 'bytes', 'length', 'buffered', 'requested', 'returned', 'remaining',
+  'buffer', 'port', 'interval_s', 'retry_s', 'requested_s', 'effective_s', 'remaining_s', 'timer_id',
+  'available', 'idle_s', 'code', 'pid', 'backoff_s', 'next_retry_s', 'captured', 'winerror', 'line',
+]);
 
 // ---------------------------------------------------------------------------
 // One event

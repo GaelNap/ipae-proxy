@@ -267,6 +267,8 @@ export interface ProactiveEntry {
   /** Command type, upper-case hex. */
   type: string;
   qualifier: string;
+  /** BIP channel of a SEND DATA / RECEIVE DATA, as the BIP events logged it. */
+  channel?: number;
   /** Status word of the TERMINAL RESPONSE. */
   sw?: string;
   /** General result byte of the terminal response, upper-case hex. */
