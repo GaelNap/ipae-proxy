@@ -1,0 +1,4 @@
+# The working folder of tools/simulate_run.py (certificates, config, the bench's own log folders).
+raw/
+# The parent .gitignore ignores every *.log; the sample logs are meant to be committed.
+!*.log

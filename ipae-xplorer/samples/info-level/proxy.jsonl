@@ -1,0 +1,28 @@
+{"timestamp":"2026-09-23T01:02:50.674+00:00","level":"INFO","component":"LOG","event":"configured","session_id":"d58e3110","process":"proxy","log_level":"INFO","run_dir":"logs/proxy_20260923_010250_2359","jsonl":true}
+{"timestamp":"2026-09-23T01:02:50.674+00:00","level":"INFO","component":"PROXY","event":"listen","session_id":"d58e3110","host":"127.0.0.1","port":8443,"default_eim_host":"localhost"}
+{"timestamp":"2026-09-23T01:02:50.674+00:00","level":"INFO","component":"PROXY","event":"corporate_proxy","session_id":"d58e3110","mode":"direct"}
+{"timestamp":"2026-09-23T01:02:54.723+00:00","level":"INFO","component":"PROXY","event":"connection","session_id":"d58e3110","addr":"('127.0.0.1', 41018)"}
+{"timestamp":"2026-09-23T01:02:54.723+00:00","level":"INFO","component":"DNS","event":"dns_query","session_id":"d58e3110","name":"localhost","type":"A"}
+{"timestamp":"2026-09-23T01:02:54.723+00:00","level":"INFO","component":"DNS","event":"dns_response","session_id":"d58e3110","name":"localhost","answer":"127.0.0.1"}
+{"timestamp":"2026-09-23T01:02:54.724+00:00","level":"INFO","component":"PROXY","event":"connection_closed","session_id":"d58e3110","addr":"('127.0.0.1', 41018)"}
+{"timestamp":"2026-09-23T01:02:54.725+00:00","level":"INFO","component":"PROXY","event":"connection","session_id":"d58e3110","addr":"('127.0.0.1', 41020)"}
+{"timestamp":"2026-09-23T01:02:54.726+00:00","level":"INFO","component":"TLS","event":"client_hello","session_id":"d58e3110","sni":"localhost"}
+{"timestamp":"2026-09-23T01:02:54.726+00:00","level":"INFO","component":"TLS","event":"mitm_start","session_id":"d58e3110","sni":"localhost","target":"localhost:33053","cert_mode":"static"}
+{"timestamp":"2026-09-23T01:02:54.731+00:00","level":"INFO","component":"TLS","event":"mitm_client_handshake","session_id":"d58e3110","tls_version":"TLSv1.2","cipher":"ECDHE-ECDSA-AES128-GCM-SHA256","duration_ms":2.542,"result":"success"}
+{"timestamp":"2026-09-23T01:02:54.731+00:00","level":"INFO","component":"PROXY","event":"connect","session_id":"d58e3110","target":"localhost:33053","mode":"direct"}
+{"timestamp":"2026-09-23T01:02:54.735+00:00","level":"INFO","component":"TLS","event":"mitm_upstream_handshake","session_id":"d58e3110","peer_cn":"eIM simulator (simulate_run.py)","tls_version":"TLSv1.2","cipher":"ECDHE-ECDSA-AES128-GCM-SHA256","duration_ms":4.015,"result":"success"}
+{"timestamp":"2026-09-23T01:02:54.933+00:00","level":"INFO","component":"HTTP","event":"request","session_id":"d58e3110","direction":"IPAe_TO_EIM","method":"POST","path":"/gsma/rsp2/esipa/getEimPackage","http_version":"HTTP/1.1","host":"localhost","content_type":"application/x-asn1","content_length":"63"}
+{"timestamp":"2026-09-23T01:02:54.934+00:00","level":"INFO","component":"HTTP","event":"response","session_id":"d58e3110","direction":"EIM_TO_IPAe","status":"200","reason":"OK","content_type":"application/x-asn1","content_length":"6"}
+{"timestamp":"2026-09-23T01:02:55.136+00:00","level":"INFO","component":"HTTP","event":"request","session_id":"d58e3110","direction":"IPAe_TO_EIM","method":"POST","path":"/gsma/rsp2/esipa/handleNotification","http_version":"HTTP/1.1","host":"localhost","content_type":"application/x-asn1","content_length":"153"}
+{"timestamp":"2026-09-23T01:02:55.137+00:00","level":"INFO","component":"HTTP","event":"response","session_id":"d58e3110","direction":"EIM_TO_IPAe","status":"204","reason":"No Content"}
+{"timestamp":"2026-09-23T01:02:59.751+00:00","level":"INFO","component":"TLS","event":"mitm_socket_closed","session_id":"d58e3110","direction":"IPAe_TO_EIM"}
+{"timestamp":"2026-09-23T01:03:00.755+00:00","level":"INFO","component":"PROXY","event":"connection","session_id":"d58e3110","addr":"('127.0.0.1', 41036)"}
+{"timestamp":"2026-09-23T01:03:00.756+00:00","level":"INFO","component":"DNS","event":"dns_query","session_id":"d58e3110","name":"eim-demo-lab.eu.tac.thalescloud.io","type":"A"}
+{"timestamp":"2026-09-23T01:03:00.756+00:00","level":"WARNING","component":"DNS","event":"dns_unknown_host","session_id":"d58e3110","name":"eim-demo-lab.eu.tac.thalescloud.io"}
+{"timestamp":"2026-09-23T01:03:00.756+00:00","level":"INFO","component":"DNS","event":"dns_response","session_id":"d58e3110","name":"eim-demo-lab.eu.tac.thalescloud.io","answer":"127.0.0.1"}
+{"timestamp":"2026-09-23T01:03:00.757+00:00","level":"INFO","component":"PROXY","event":"connection_closed","session_id":"d58e3110","addr":"('127.0.0.1', 41036)"}
+{"timestamp":"2026-09-23T01:03:00.759+00:00","level":"INFO","component":"PROXY","event":"connection","session_id":"d58e3110","addr":"('127.0.0.1', 41040)"}
+{"timestamp":"2026-09-23T01:03:00.759+00:00","level":"WARNING","component":"TLS","event":"sni_fallback","session_id":"d58e3110","target":"eim-demo-lab.eu.tac.thalescloud.io"}
+{"timestamp":"2026-09-23T01:03:00.760+00:00","level":"INFO","component":"TLS","event":"mitm_start","session_id":"d58e3110","target":"eim-demo-lab.eu.tac.thalescloud.io:33053","cert_mode":"static"}
+{"timestamp":"2026-09-23T01:03:00.763+00:00","level":"ERROR","component":"TLS","event":"mitm_client_handshake","session_id":"d58e3110","hint":"l'IPAe a probablement refuse le certificat du proxy ; essayez --tls-mode relay, ou mitm_cert_mode=\"static\" avec un certificat accepte par la carte, ou installez la CA du proxy dans son magasin de confiance","duration_ms":2.009,"result":"failure","error":"[SSL: SSLV3_ALERT_BAD_CERTIFICATE] sslv3 alert bad certificate (_ssl.c:1016)"}
+{"timestamp":"2026-09-23T01:03:08.769+00:00","level":"INFO","component":"PROXY","event":"closed","session_id":"d58e3110"}

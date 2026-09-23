@@ -1,0 +1,180 @@
+2026-09-23T01:02:50.707+00:00 INFO  LOG    event=configured session_id=dd7b3864 process=modem log_level=INFO run_dir=logs/modem_20260923_010250_2349 jsonl=true
+2026-09-23T01:02:50.707+00:00 INFO  PCSC   event=connect session_id=dd7b3864 reader="Simulated PC/SC reader (tools/simulate_run.py) 00 00" result=success
+2026-09-23T01:02:50.708+00:00 INFO  CAT    event=terminal_profile session_id=017d489b
+2026-09-23T01:02:50.708+00:00 INFO  CAT    event=terminal_profile_response session_id=017d489b sw=910F
+2026-09-23T01:02:50.708+00:00 INFO  CAT    event=mobile_sim_init session_id=017d489b
+2026-09-23T01:02:50.708+00:00 INFO  APDU   event=retry_wrong_le session_id=017d489b seq=12 corrected_le=1F
+2026-09-23T01:02:50.708+00:00 INFO  CAT    event=proactive_command session_id=017d489b number=01 command="SET UP EVENT LIST" type=05 qualifier=00
+2026-09-23T01:02:50.708+00:00 INFO  CAT    event=event_list session_id=017d489b events=['09', '0A']
+2026-09-23T01:02:50.708+00:00 INFO  CAT    event=terminal_response session_id=017d489b number=01 sw=910F result=00
+2026-09-23T01:02:50.708+00:00 INFO  CAT    event=proactive_command session_id=017d489b number=02 command="POLL INTERVAL" type=03 qualifier=00
+2026-09-23T01:02:50.708+00:00 INFO  CAT    event=poll_interval session_id=017d489b seconds=3
+2026-09-23T01:02:50.708+00:00 INFO  CAT    event=terminal_response session_id=017d489b number=02 sw=9131 result=00
+2026-09-23T01:02:50.708+00:00 INFO  CAT    event=proactive_command session_id=017d489b number=03 command="SET UP MENU" type=25 qualifier=00
+2026-09-23T01:02:50.709+00:00 INFO  CAT    event=menu_title session_id=017d489b title=IPAe
+2026-09-23T01:02:50.709+00:00 INFO  CAT    event=menu_item session_id=017d489b id=01 text="Get Eim Package"
+2026-09-23T01:02:50.709+00:00 INFO  CAT    event=menu_item session_id=017d489b id=02 text="IPAe status"
+2026-09-23T01:02:50.709+00:00 INFO  CAT    event=menu_selection_deferred session_id=017d489b id=01
+2026-09-23T01:02:50.709+00:00 INFO  CAT    event=terminal_response session_id=017d489b number=03 sw=910B result=00
+2026-09-23T01:02:50.709+00:00 INFO  CAT    event=proactive_command session_id=017d489b number=04 command="PROVIDE LOCAL INFORMATION" type=26 qualifier=00
+2026-09-23T01:02:50.709+00:00 INFO  CAT    event=provide_local_information session_id=017d489b qualifier=00
+2026-09-23T01:02:50.709+00:00 INFO  CAT    event=terminal_response session_id=017d489b number=04 sw=910B result=00
+2026-09-23T01:02:50.709+00:00 INFO  CAT    event=proactive_command session_id=017d489b number=05 command="PROVIDE LOCAL INFORMATION" type=26 qualifier=01
+2026-09-23T01:02:50.709+00:00 INFO  CAT    event=provide_local_information session_id=017d489b qualifier=01
+2026-09-23T01:02:50.709+00:00 INFO  CAT    event=terminal_response session_id=017d489b number=05 sw=9113 result=00
+2026-09-23T01:02:50.709+00:00 INFO  CAT    event=proactive_command session_id=017d489b number=06 command="TIMER MANAGEMENT" type=27 qualifier=00
+2026-09-23T01:02:50.709+00:00 INFO  CAT    event=timer_start session_id=017d489b timer_id=1 requested_s=1 effective_s=1 result=success
+2026-09-23T01:02:50.709+00:00 INFO  CAT    event=terminal_response session_id=017d489b number=06 sw=9113 result=00
+2026-09-23T01:02:50.709+00:00 INFO  CAT    event=proactive_command session_id=017d489b number=07 command="TIMER MANAGEMENT" type=27 qualifier=00
+2026-09-23T01:02:50.709+00:00 INFO  CAT    event=timer_start session_id=017d489b timer_id=2 requested_s=300 effective_s=300 result=success
+2026-09-23T01:02:50.710+00:00 INFO  CAT    event=terminal_response session_id=017d489b number=07 sw=9000 result=00
+2026-09-23T01:02:50.710+00:00 INFO  CAT    event=menu_selection session_id=017d489b id=01
+2026-09-23T01:02:50.710+00:00 INFO  CAT    event=proactive_command session_id=017d489b number=08 command="DISPLAY TEXT" type=21 qualifier=80
+2026-09-23T01:02:50.710+00:00 INFO  CAT    event=display_text session_id=017d489b text="IPAe: Get Eim Package requested"
+2026-09-23T01:02:50.710+00:00 INFO  CAT    event=terminal_response session_id=017d489b number=08 sw=9000 result=00
+2026-09-23T01:02:50.710+00:00 INFO  TAC    event=periodic_enabled session_id=017d489b interval_s=4
+2026-09-23T01:02:51.712+00:00 INFO  CAT    event=timer_expired session_id=017d489b timer_id=1
+2026-09-23T01:02:51.712+00:00 INFO  CAT    event=proactive_command session_id=017d489b number=09 command="PROVIDE LOCAL INFORMATION" type=26 qualifier=03
+2026-09-23T01:02:51.713+00:00 INFO  CAT    event=provide_local_information session_id=017d489b qualifier=03
+2026-09-23T01:02:51.713+00:00 INFO  CAT    event=terminal_response session_id=017d489b number=09 sw=910B result=00
+2026-09-23T01:02:51.713+00:00 INFO  CAT    event=proactive_command session_id=017d489b number=0A command="PROVIDE LOCAL INFORMATION" type=26 qualifier=06
+2026-09-23T01:02:51.713+00:00 INFO  CAT    event=provide_local_information session_id=017d489b qualifier=06
+2026-09-23T01:02:51.713+00:00 INFO  CAT    event=terminal_response session_id=017d489b number=0A sw=9000 result=00
+2026-09-23T01:02:54.720+00:00 INFO  TAC    event=trigger_start session_id=017d489b operation=GetEIMPackage trigger=periodic
+2026-09-23T01:02:54.721+00:00 INFO  TAC    event=logical_channel_open session_id=017d489b channel=1 sw=9000
+2026-09-23T01:02:54.721+00:00 INFO  TAC    event=application_selected session_id=017d489b channel=1 aid=A00000084455F1279166010101 sw=9000
+2026-09-23T01:02:54.721+00:00 INFO  TAC    event=trigger_sent session_id=017d489b command=400101 sw=9000
+2026-09-23T01:02:54.721+00:00 INFO  TAC    event=logical_channel_closed session_id=017d489b channel=1 sw=9000
+2026-09-23T01:02:54.721+00:00 INFO  TAC    event=trigger_complete session_id=017d489b duration_ms=0.558 result=success
+2026-09-23T01:02:54.721+00:00 INFO  CAT    event=proactive_command session_id=017d489b number=0B command="OPEN CHANNEL" type=40 qualifier=01
+2026-09-23T01:02:54.722+00:00 INFO  BIP    event=open session_id=017d489b channel=1 destination=127.0.0.1:8443 buffer=1400 result=success
+2026-09-23T01:02:54.722+00:00 INFO  CAT    event=terminal_response session_id=017d489b number=0B sw=9128 result=00
+2026-09-23T01:02:54.722+00:00 INFO  CAT    event=proactive_command session_id=017d489b number=0C command="SEND DATA" type=43 qualifier=01
+2026-09-23T01:02:54.723+00:00 INFO  CAT    event=terminal_response session_id=017d489b number=0C sw=9000 result=00
+2026-09-23T01:02:54.723+00:00 INFO  BIP    event=data_available session_id=017d489b channel=1 available=43
+2026-09-23T01:02:54.723+00:00 INFO  CAT    event=proactive_command session_id=017d489b number=0D command="RECEIVE DATA" type=42 qualifier=00
+2026-09-23T01:02:54.724+00:00 INFO  CAT    event=terminal_response session_id=017d489b number=0D sw=910B result=00
+2026-09-23T01:02:54.724+00:00 INFO  CAT    event=proactive_command session_id=017d489b number=0E command="CLOSE CHANNEL" type=41 qualifier=00
+2026-09-23T01:02:54.724+00:00 INFO  BIP    event=close session_id=017d489b channel=1 result=success
+2026-09-23T01:02:54.725+00:00 INFO  CAT    event=terminal_response session_id=017d489b number=0E sw=911E result=00
+2026-09-23T01:02:54.725+00:00 INFO  CAT    event=proactive_command session_id=017d489b number=0F command="OPEN CHANNEL" type=40 qualifier=01
+2026-09-23T01:02:54.725+00:00 INFO  BIP    event=open session_id=017d489b channel=1 destination=127.0.0.1:8443 buffer=1400 result=success
+2026-09-23T01:02:54.725+00:00 INFO  CAT    event=terminal_response session_id=017d489b number=0F sw=910B result=07
+2026-09-23T01:02:54.725+00:00 INFO  CAT    event=proactive_command session_id=017d489b number=10 command="GET CHANNEL STATUS" type=44 qualifier=00
+2026-09-23T01:02:54.725+00:00 INFO  BIP    event=get_channel_status session_id=017d489b channels=[1]
+2026-09-23T01:02:54.725+00:00 INFO  CAT    event=terminal_response session_id=017d489b number=10 sw=91A9 result=00
+2026-09-23T01:02:54.725+00:00 INFO  CAT    event=proactive_command session_id=017d489b number=11 command="SEND DATA" type=43 qualifier=01
+2026-09-23T01:02:54.729+00:00 INFO  CAT    event=terminal_response session_id=017d489b number=11 sw=9000 result=00
+2026-09-23T01:02:54.729+00:00 INFO  BIP    event=data_available session_id=017d489b channel=1 available=736
+2026-09-23T01:02:54.729+00:00 INFO  CAT    event=proactive_command session_id=017d489b number=12 command="RECEIVE DATA" type=42 qualifier=00
+2026-09-23T01:02:54.729+00:00 INFO  CAT    event=terminal_response session_id=017d489b number=12 sw=910E result=00
+2026-09-23T01:02:54.729+00:00 INFO  CAT    event=proactive_command session_id=017d489b number=13 command="RECEIVE DATA" type=42 qualifier=00
+2026-09-23T01:02:54.729+00:00 INFO  CAT    event=terminal_response session_id=017d489b number=13 sw=910E result=00
+2026-09-23T01:02:54.729+00:00 INFO  CAT    event=proactive_command session_id=017d489b number=14 command="RECEIVE DATA" type=42 qualifier=00
+2026-09-23T01:02:54.729+00:00 INFO  CAT    event=terminal_response session_id=017d489b number=14 sw=910E result=00
+2026-09-23T01:02:54.729+00:00 INFO  CAT    event=proactive_command session_id=017d489b number=15 command="RECEIVE DATA" type=42 qualifier=00
+2026-09-23T01:02:54.730+00:00 INFO  CAT    event=terminal_response session_id=017d489b number=15 sw=916A result=00
+2026-09-23T01:02:54.730+00:00 INFO  CAT    event=proactive_command session_id=017d489b number=16 command="SEND DATA" type=43 qualifier=01
+2026-09-23T01:02:54.731+00:00 INFO  CAT    event=terminal_response session_id=017d489b number=16 sw=9000 result=00
+2026-09-23T01:02:54.731+00:00 INFO  BIP    event=data_available session_id=017d489b channel=1 available=242
+2026-09-23T01:02:54.731+00:00 INFO  CAT    event=proactive_command session_id=017d489b number=17 command="RECEIVE DATA" type=42 qualifier=00
+2026-09-23T01:02:54.731+00:00 INFO  CAT    event=terminal_response session_id=017d489b number=17 sw=910E result=00
+2026-09-23T01:02:54.732+00:00 INFO  CAT    event=proactive_command session_id=017d489b number=18 command="RECEIVE DATA" type=42 qualifier=00
+2026-09-23T01:02:54.732+00:00 INFO  CAT    event=terminal_response session_id=017d489b number=18 sw=91FC result=00
+2026-09-23T01:02:54.732+00:00 INFO  CAT    event=proactive_command session_id=017d489b number=19 command="SEND DATA" type=43 qualifier=00
+2026-09-23T01:02:54.933+00:00 INFO  CAT    event=terminal_response session_id=017d489b number=19 sw=9131 result=00
+2026-09-23T01:02:54.933+00:00 INFO  CAT    event=proactive_command session_id=017d489b number=1A command="SEND DATA" type=43 qualifier=01
+2026-09-23T01:02:54.934+00:00 INFO  CAT    event=terminal_response session_id=017d489b number=1A sw=9000 result=00
+2026-09-23T01:02:54.935+00:00 INFO  BIP    event=data_available session_id=017d489b channel=1 available=233
+2026-09-23T01:02:54.935+00:00 INFO  CAT    event=proactive_command session_id=017d489b number=1B command="RECEIVE DATA" type=42 qualifier=00
+2026-09-23T01:02:54.935+00:00 INFO  CAT    event=terminal_response session_id=017d489b number=1B sw=91FC result=00
+2026-09-23T01:02:54.935+00:00 INFO  CAT    event=proactive_command session_id=017d489b number=1C command="SEND DATA" type=43 qualifier=00
+2026-09-23T01:02:55.136+00:00 INFO  CAT    event=terminal_response session_id=017d489b number=1C sw=9193 result=00
+2026-09-23T01:02:55.136+00:00 INFO  CAT    event=proactive_command session_id=017d489b number=1D command="SEND DATA" type=43 qualifier=01
+2026-09-23T01:02:55.137+00:00 INFO  CAT    event=terminal_response session_id=017d489b number=1D sw=9000 result=00
+2026-09-23T01:02:55.137+00:00 INFO  BIP    event=data_available session_id=017d489b channel=1 available=182
+2026-09-23T01:02:55.138+00:00 INFO  CAT    event=proactive_command session_id=017d489b number=1E command="RECEIVE DATA" type=42 qualifier=00
+2026-09-23T01:02:55.138+00:00 INFO  CAT    event=terminal_response session_id=017d489b number=1E sw=9000 result=00
+2026-09-23T01:02:58.747+00:00 INFO  TAC    event=trigger_deferred session_id=017d489b reason="canal BIP actif: [1]" retry_s=2 result=deferred
+2026-09-23T01:02:59.751+00:00 INFO  CAT    event=proactive_command session_id=017d489b number=1F command="SEND DATA" type=43 qualifier=01
+2026-09-23T01:02:59.751+00:00 INFO  BIP    event=tls_alert_sent session_id=017d489b channel=1
+2026-09-23T01:02:59.751+00:00 INFO  CAT    event=terminal_response session_id=017d489b number=1F sw=910B result=00
+2026-09-23T01:02:59.751+00:00 INFO  CAT    event=proactive_command session_id=017d489b number=20 command="CLOSE CHANNEL" type=41 qualifier=00
+2026-09-23T01:02:59.751+00:00 INFO  BIP    event=close session_id=017d489b channel=1 result=success
+2026-09-23T01:02:59.751+00:00 INFO  CAT    event=terminal_response session_id=017d489b number=20 sw=9000 result=00
+2026-09-23T01:03:00.754+00:00 INFO  TAC    event=trigger_start session_id=017d489b operation=GetEIMPackage trigger=periodic
+2026-09-23T01:03:00.754+00:00 INFO  TAC    event=logical_channel_open session_id=017d489b channel=1 sw=9000
+2026-09-23T01:03:00.754+00:00 INFO  TAC    event=application_selected session_id=017d489b channel=1 aid=A00000084455F1279166010101 sw=9000
+2026-09-23T01:03:00.754+00:00 INFO  TAC    event=trigger_sent session_id=017d489b command=400101 sw=9000
+2026-09-23T01:03:00.754+00:00 INFO  TAC    event=logical_channel_closed session_id=017d489b channel=1 sw=9000
+2026-09-23T01:03:00.754+00:00 INFO  TAC    event=trigger_complete session_id=017d489b duration_ms=0.561 result=success
+2026-09-23T01:03:00.754+00:00 INFO  CAT    event=proactive_command session_id=017d489b number=21 command="OPEN CHANNEL" type=40 qualifier=01
+2026-09-23T01:03:00.755+00:00 INFO  BIP    event=open session_id=017d489b channel=1 destination=127.0.0.1:8443 buffer=1400 result=success
+2026-09-23T01:03:00.755+00:00 INFO  CAT    event=terminal_response session_id=017d489b number=21 sw=9141 result=00
+2026-09-23T01:03:00.755+00:00 INFO  CAT    event=proactive_command session_id=017d489b number=22 command="SEND DATA" type=43 qualifier=01
+2026-09-23T01:03:00.756+00:00 INFO  CAT    event=terminal_response session_id=017d489b number=22 sw=9000 result=00
+2026-09-23T01:03:00.756+00:00 INFO  BIP    event=data_available session_id=017d489b channel=1 available=68
+2026-09-23T01:03:00.756+00:00 INFO  CAT    event=proactive_command session_id=017d489b number=23 command="RECEIVE DATA" type=42 qualifier=00
+2026-09-23T01:03:00.757+00:00 INFO  CAT    event=terminal_response session_id=017d489b number=23 sw=910B result=00
+2026-09-23T01:03:00.757+00:00 INFO  CAT    event=proactive_command session_id=017d489b number=24 command="CLOSE CHANNEL" type=41 qualifier=00
+2026-09-23T01:03:00.757+00:00 INFO  BIP    event=close session_id=017d489b channel=1 result=success
+2026-09-23T01:03:00.758+00:00 INFO  CAT    event=terminal_response session_id=017d489b number=24 sw=911E result=00
+2026-09-23T01:03:00.758+00:00 INFO  CAT    event=proactive_command session_id=017d489b number=25 command="OPEN CHANNEL" type=40 qualifier=01
+2026-09-23T01:03:00.759+00:00 INFO  BIP    event=open session_id=017d489b channel=1 destination=127.0.0.1:8443 buffer=1400 result=success
+2026-09-23T01:03:00.759+00:00 INFO  CAT    event=terminal_response session_id=017d489b number=25 sw=910B result=07
+2026-09-23T01:03:00.759+00:00 INFO  CAT    event=proactive_command session_id=017d489b number=26 command="GET CHANNEL STATUS" type=44 qualifier=00
+2026-09-23T01:03:00.759+00:00 INFO  BIP    event=get_channel_status session_id=017d489b channels=[1]
+2026-09-23T01:03:00.759+00:00 INFO  CAT    event=terminal_response session_id=017d489b number=26 sw=9197 result=00
+2026-09-23T01:03:00.759+00:00 INFO  CAT    event=proactive_command session_id=017d489b number=27 command="SEND DATA" type=43 qualifier=01
+2026-09-23T01:03:00.762+00:00 INFO  CAT    event=terminal_response session_id=017d489b number=27 sw=9000 result=00
+2026-09-23T01:03:00.762+00:00 INFO  BIP    event=data_available session_id=017d489b channel=1 available=736
+2026-09-23T01:03:00.762+00:00 INFO  CAT    event=proactive_command session_id=017d489b number=28 command="RECEIVE DATA" type=42 qualifier=00
+2026-09-23T01:03:00.762+00:00 INFO  CAT    event=terminal_response session_id=017d489b number=28 sw=910E result=00
+2026-09-23T01:03:00.762+00:00 INFO  CAT    event=proactive_command session_id=017d489b number=29 command="RECEIVE DATA" type=42 qualifier=00
+2026-09-23T01:03:00.762+00:00 INFO  CAT    event=terminal_response session_id=017d489b number=29 sw=910E result=00
+2026-09-23T01:03:00.762+00:00 INFO  CAT    event=proactive_command session_id=017d489b number=2A command="RECEIVE DATA" type=42 qualifier=00
+2026-09-23T01:03:00.762+00:00 INFO  CAT    event=terminal_response session_id=017d489b number=2A sw=910E result=00
+2026-09-23T01:03:00.762+00:00 INFO  CAT    event=proactive_command session_id=017d489b number=2B command="RECEIVE DATA" type=42 qualifier=00
+2026-09-23T01:03:00.763+00:00 INFO  CAT    event=terminal_response session_id=017d489b number=2B sw=9114 result=00
+2026-09-23T01:03:00.763+00:00 INFO  CAT    event=proactive_command session_id=017d489b number=2C command="SEND DATA" type=43 qualifier=01
+2026-09-23T01:03:00.763+00:00 INFO  BIP    event=tls_alert_sent session_id=017d489b channel=1
+2026-09-23T01:03:00.763+00:00 INFO  CAT    event=terminal_response session_id=017d489b number=2C sw=910B result=00
+2026-09-23T01:03:00.763+00:00 INFO  CAT    event=proactive_command session_id=017d489b number=2D command="CLOSE CHANNEL" type=41 qualifier=00
+2026-09-23T01:03:00.763+00:00 INFO  BIP    event=close session_id=017d489b channel=1 result=success
+2026-09-23T01:03:00.764+00:00 INFO  CAT    event=terminal_response session_id=017d489b number=2D sw=910E result=00
+2026-09-23T01:03:00.764+00:00 INFO  CAT    event=proactive_command session_id=017d489b number=2E command="TIMER MANAGEMENT" type=27 qualifier=02
+2026-09-23T01:03:00.764+00:00 INFO  CAT    event=timer_get session_id=017d489b timer_id=2 remaining_s=289.9
+2026-09-23T01:03:00.764+00:00 INFO  CAT    event=terminal_response session_id=017d489b number=2E sw=910E result=00
+2026-09-23T01:03:00.764+00:00 INFO  CAT    event=proactive_command session_id=017d489b number=2F command="TIMER MANAGEMENT" type=27 qualifier=01
+2026-09-23T01:03:00.764+00:00 INFO  CAT    event=timer_deactivate session_id=017d489b timer_id=2 result=success
+2026-09-23T01:03:00.764+00:00 INFO  CAT    event=terminal_response session_id=017d489b number=2F sw=9000 result=00
+2026-09-23T01:03:02.768+00:00 ERROR APDU   event=tx session_id=017d489b seq=136 result=failure error="Failed to transmit with protocol T0. Card was removed."
+2026-09-23T01:03:02.769+00:00 WARNING CAT    event=card_lost session_id=017d489b result=failure error="Failed to transmit with protocol T0. Card was removed."
+2026-09-23T01:03:02.769+00:00 INFO  PCSC   event=disconnect session_id=017d489b result=success
+2026-09-23T01:03:02.769+00:00 WARNING CAT    event=recovering session_id=017d489b
+2026-09-23T01:03:03.269+00:00 WARNING PCSC   event=connect_retry session_id=017d489b backoff_s=0.5 result=failure error="Unable to connect with protocol: T0 or T1. Card is unpowered."
+2026-09-23T01:03:03.770+00:00 INFO  PCSC   event=connect session_id=017d489b reader="Simulated PC/SC reader (tools/simulate_run.py) 00 00" result=success
+2026-09-23T01:03:03.770+00:00 INFO  CAT    event=terminal_profile session_id=50abdde9
+2026-09-23T01:03:03.770+00:00 INFO  CAT    event=terminal_profile_response session_id=50abdde9 sw=910F
+2026-09-23T01:03:03.770+00:00 INFO  CAT    event=mobile_sim_init session_id=50abdde9
+2026-09-23T01:03:03.770+00:00 INFO  APDU   event=retry_wrong_le session_id=50abdde9 seq=12 corrected_le=1F
+2026-09-23T01:03:03.770+00:00 INFO  CAT    event=proactive_command session_id=50abdde9 number=01 command="SET UP EVENT LIST" type=05 qualifier=00
+2026-09-23T01:03:03.770+00:00 INFO  CAT    event=event_list session_id=50abdde9 events=['09', '0A']
+2026-09-23T01:03:03.770+00:00 INFO  CAT    event=terminal_response session_id=50abdde9 number=01 sw=910F result=00
+2026-09-23T01:03:03.770+00:00 INFO  CAT    event=proactive_command session_id=50abdde9 number=02 command="POLL INTERVAL" type=03 qualifier=00
+2026-09-23T01:03:03.770+00:00 INFO  CAT    event=poll_interval session_id=50abdde9 seconds=3
+2026-09-23T01:03:03.771+00:00 INFO  CAT    event=terminal_response session_id=50abdde9 number=02 sw=9131 result=00
+2026-09-23T01:03:03.771+00:00 INFO  CAT    event=proactive_command session_id=50abdde9 number=03 command="SET UP MENU" type=25 qualifier=00
+2026-09-23T01:03:03.771+00:00 INFO  CAT    event=menu_title session_id=50abdde9 title=IPAe
+2026-09-23T01:03:03.771+00:00 INFO  CAT    event=menu_item session_id=50abdde9 id=01 text="Get Eim Package"
+2026-09-23T01:03:03.771+00:00 INFO  CAT    event=menu_item session_id=50abdde9 id=02 text="IPAe status"
+2026-09-23T01:03:03.771+00:00 INFO  CAT    event=menu_selection_deferred session_id=50abdde9 id=01
+2026-09-23T01:03:03.771+00:00 INFO  CAT    event=terminal_response session_id=50abdde9 number=03 sw=9000 result=00
+2026-09-23T01:03:03.771+00:00 INFO  CAT    event=menu_selection session_id=50abdde9 id=01
+2026-09-23T01:03:03.771+00:00 INFO  TAC    event=periodic_enabled session_id=50abdde9 interval_s=4
+2026-09-23T01:03:07.780+00:00 INFO  TAC    event=trigger_start session_id=50abdde9 operation=GetEIMPackage trigger=periodic
+2026-09-23T01:03:07.781+00:00 INFO  TAC    event=logical_channel_open session_id=50abdde9 channel=1 sw=9000
+2026-09-23T01:03:07.781+00:00 INFO  TAC    event=logical_channel_closed session_id=50abdde9 channel=1 sw=9000
+2026-09-23T01:03:07.781+00:00 ERROR TAC    event=trigger_complete session_id=50abdde9 next_retry_s=4 result=failure error="SELECT TACv3.x refuse, SW=6A82"
+2026-09-23T01:03:08.182+00:00 INFO  PCSC   event=disconnect session_id=50abdde9 result=success
+2026-09-23T01:03:08.182+00:00 INFO  CAT    event=shutdown session_id=50abdde9 result=success
