@@ -90,7 +90,9 @@ let failures = 0;
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
   page.on('console', msg => {
-    if (msg.type() === 'error') errors.push(msg.text());
+    // A resource that could not be fetched (the Google Fonts import behind a
+    // firewall, for instance) is the network's business, not the page's.
+    if (msg.type() === 'error' && !/Failed to load resource/.test(msg.text())) errors.push(msg.text());
   });
   page.on('pageerror', err => errors.push(String(err)));
   await page.goto(url, { waitUntil: 'networkidle' });
@@ -110,7 +112,8 @@ try {
     console.log(`${ok ? 'ok  ' : 'FAIL'} ${tab.label}`);
     await page.screenshot({ path: resolve(outDir, `${tab.file}.png`) });
     // A second shot with the first compact line unfolded, for the guides.
-    const row = page.locator('[data-event-key]').first();
+    // Inactive tabs stay in the DOM (hidden), so only a visible row counts.
+    const row = page.locator('[data-event-key]:visible').first();
     if (await row.count()) {
       await row.click();
       await page.waitForTimeout(500);
