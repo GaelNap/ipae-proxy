@@ -1,0 +1,21 @@
+-- ES9+ ASN.1 binding of the messages an IPA exchanges directly with the
+-- SM-DP+ in DIRECT communication mode (SGP.22 §5.6.1, SGP.32 §6.3.1): every
+-- request and every response travels wrapped in a [2] CHOICE, tag 'A2', whose
+-- alternatives are the ESipa messages of the SGP.32 module. The IPAd tab
+-- decodes the payloads sent through the "SMXX interface" against these two
+-- types; the eIM side uses EsipaMessageFromIpaToEim / EsipaMessageFromEimToIpa.
+
+RemoteProfileProvisioningRequest ::= [2] CHOICE { -- Tag 'A2'
+  initiateAuthenticationRequest [57] InitiateAuthenticationRequestEsipa, -- Tag 'BF39'
+  authenticateClientRequest [59] AuthenticateClientRequestEsipa, -- Tag 'BF3B'
+  getBoundProfilePackageRequest [58] GetBoundProfilePackageRequestEsipa, -- Tag 'BF3A'
+  cancelSessionRequestEs9 [65] CancelSessionRequestEsipa, -- Tag 'BF41'
+  handleNotification [61] HandleNotificationEsipa -- Tag 'BF3D'
+}
+
+RemoteProfileProvisioningResponse ::= [2] CHOICE { -- Tag 'A2'
+  initiateAuthenticationResponse [57] InitiateAuthenticationResponseEsipa, -- Tag 'BF39'
+  authenticateClientResponseEs9 [59] AuthenticateClientResponseEsipa, -- Tag 'BF3B'
+  getBoundProfilePackageResponse [58] GetBoundProfilePackageResponseEsipa, -- Tag 'BF3A'
+  cancelSessionResponseEs9 [65] CancelSessionResponseEsipa -- Tag 'BF41'
+}

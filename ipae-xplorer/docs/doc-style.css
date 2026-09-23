@@ -1,0 +1,107 @@
+/* Print stylesheet shared by the two guides (rendered to PDF by tools/html-to-pdf.mjs). */
+:root {
+  --ink: #1a1d2b;
+  --muted: #5b6178;
+  --line: #d9dce6;
+  --accent: #2563eb;
+  --accent-soft: #e8efff;
+  --ok: #15803d;
+  --ok-soft: #e6f6ec;
+  --warn: #b45309;
+  --warn-soft: #fff4e0;
+  --ko: #b91c1c;
+  --ko-soft: #fde8e8;
+  --code-bg: #0f1320;
+  --code-ink: #e4e6ed;
+}
+
+* { box-sizing: border-box; }
+
+html { font-size: 10.5pt; }
+
+body {
+  font-family: Inter, "Segoe UI", Arial, sans-serif;
+  color: var(--ink);
+  line-height: 1.45;
+  margin: 0;
+}
+
+h1, h2, h3, h4 { line-height: 1.2; page-break-after: avoid; }
+h1 { font-size: 24pt; margin: 0 0 6pt; }
+h2 { font-size: 16pt; margin: 22pt 0 8pt; padding-bottom: 4pt; border-bottom: 2px solid var(--accent); }
+h3 { font-size: 12.5pt; margin: 16pt 0 6pt; color: #0f172a; }
+h4 { font-size: 11pt; margin: 12pt 0 4pt; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+
+p { margin: 0 0 8pt; }
+ul, ol { margin: 0 0 8pt; padding-left: 20pt; }
+li { margin-bottom: 3pt; }
+li > ul, li > ol { margin-top: 3pt; }
+
+a { color: var(--accent); text-decoration: none; }
+
+code, pre, kbd, .mono { font-family: "JetBrains Mono", Consolas, "Courier New", monospace; }
+code { font-size: 9pt; background: #eef1f7; padding: 1px 4px; border-radius: 3px; }
+pre {
+  font-size: 8.6pt;
+  background: var(--code-bg);
+  color: var(--code-ink);
+  padding: 9pt 11pt;
+  border-radius: 6px;
+  overflow: hidden;
+  white-space: pre-wrap;
+  word-break: break-all;
+  page-break-inside: avoid;
+  margin: 6pt 0 10pt;
+}
+pre code { background: none; color: inherit; padding: 0; font-size: inherit; }
+kbd { font-size: 8.5pt; background: #fff; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 3px; padding: 0 4px; }
+
+table { border-collapse: collapse; width: 100%; margin: 6pt 0 12pt; font-size: 9.2pt; page-break-inside: auto; }
+th, td { border: 1px solid var(--line); padding: 4pt 6pt; vertical-align: top; text-align: left; }
+th { background: #f2f4f9; font-weight: 600; }
+tr { page-break-inside: avoid; }
+td code { font-size: 8.4pt; }
+
+.cover { min-height: 240mm; display: flex; flex-direction: column; justify-content: center; page-break-after: always; }
+.cover .kicker { color: var(--accent); font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; font-size: 9pt; margin-bottom: 10pt; }
+.cover h1 { font-size: 30pt; margin-bottom: 10pt; }
+.cover .subtitle { font-size: 13pt; color: var(--muted); margin-bottom: 24pt; }
+.cover .meta { font-size: 9.5pt; color: var(--muted); border-top: 1px solid var(--line); padding-top: 10pt; }
+
+.toc { page-break-after: always; }
+.toc ol { list-style: none; padding-left: 0; counter-reset: toc; }
+.toc li { margin: 3pt 0; }
+.toc li.l2 { padding-left: 14pt; font-size: 9.5pt; color: var(--muted); }
+
+.step { border-left: 3px solid var(--accent); padding: 6pt 10pt; margin: 8pt 0 12pt; background: #f8faff; page-break-inside: avoid; }
+.step .n { display: inline-block; background: var(--accent); color: #fff; font-weight: 700; border-radius: 10px; padding: 0 8px; font-size: 9pt; margin-right: 6pt; }
+.step h3 { margin-top: 0; }
+
+.callout { border: 1px solid var(--line); border-radius: 6px; padding: 7pt 10pt; margin: 8pt 0 12pt; page-break-inside: avoid; }
+.callout.tip { border-color: #93c5fd; background: var(--accent-soft); }
+.callout.ok { border-color: #86efac; background: var(--ok-soft); }
+.callout.warn { border-color: #fcd34d; background: var(--warn-soft); }
+.callout.ko { border-color: #fca5a5; background: var(--ko-soft); }
+.callout .t { font-weight: 700; margin-bottom: 3pt; }
+
+figure { margin: 8pt 0 14pt; page-break-inside: avoid; }
+figure img { width: 100%; border: 1px solid var(--line); border-radius: 6px; display: block; }
+figure.narrow img { width: 70%; margin: 0 auto; }
+figcaption { font-size: 8.8pt; color: var(--muted); margin-top: 4pt; }
+
+.expect { font-size: 9.2pt; color: var(--ok); }
+.expect::before { content: "Expected result: "; font-weight: 700; }
+
+.file { font-family: "JetBrains Mono", Consolas, monospace; font-size: 9pt; color: #0f172a; }
+.filecard { border: 1px solid var(--line); border-radius: 6px; padding: 7pt 10pt; margin: 6pt 0 10pt; page-break-inside: avoid; }
+.filecard .path { font-family: "JetBrains Mono", Consolas, monospace; font-weight: 700; font-size: 9.5pt; color: var(--accent); }
+.filecard .role { color: var(--muted); font-size: 9pt; margin: 2pt 0 4pt; }
+
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10pt; }
+
+.pagebreak { page-break-before: always; }
+
+.badge { display: inline-block; font-size: 8pt; font-weight: 700; padding: 1px 6px; border-radius: 4px; border: 1px solid var(--line); background: #f2f4f9; color: #334155; letter-spacing: 0.04em; }
+.badge.modem { background: #e6f6ec; color: #166534; border-color: #86efac; }
+.badge.proxy { background: #e8efff; color: #1d4ed8; border-color: #93c5fd; }
+.badge.web { background: #f3e8ff; color: #6b21a8; border-color: #d8b4fe; }

@@ -1,0 +1,231 @@
+-- Approximated definitions of the SGP.22 (RSPDefinitions) types that
+-- sgp32-ipae-configuration.asn imports. They allow the decoder to interpret
+-- imported structures; complex PKIX types are decoded generically (ANY).
+
+Iccid ::= [APPLICATION 26] OCTET STRING (SIZE(10))
+TransactionId ::= OCTET STRING (SIZE(1..16))
+Octet1 ::= OCTET STRING (SIZE(1))
+Octet2 ::= OCTET STRING (SIZE(2))
+Octet4 ::= OCTET STRING (SIZE(4))
+Octet8 ::= OCTET STRING (SIZE(8))
+Octet16 ::= OCTET STRING (SIZE(16))
+Octet32 ::= OCTET STRING (SIZE(32))
+OctetTo16 ::= OCTET STRING (SIZE(1..16))
+VersionType ::= OCTET STRING (SIZE(3))
+SubjectKeyIdentifier ::= OCTET STRING
+BoundProfilePackage ::= ANY
+
+EUICCInfo1 ::= [32] SEQUENCE {
+  svn [2] VersionType,
+  euiccCiPKIdListForVerification [9] SEQUENCE OF SubjectKeyIdentifier,
+  euiccCiPKIdListForSigning [10] SEQUENCE OF SubjectKeyIdentifier
+}
+
+NotificationEvent ::= BIT STRING {
+  notificationInstall(0),
+  notificationEnable(1),
+  notificationDisable(2),
+  notificationDelete(3)
+}
+
+ProfileState ::= INTEGER { disabled(0), enabled(1) }
+ProfileClass ::= INTEGER { test(0), provisioning(1), operational(2) }
+IconType ::= INTEGER { jpg(0), png(1) }
+PprIds ::= BIT STRING { pprUpdateControl(0), ppr1(1), ppr2(2) }
+
+UICCCapability ::= BIT STRING {
+  contactlessSupport(0), usimSupport(1), isimSupport(2), csimSupport(3),
+  akaMilenage(4), akaCave(5), akaTuak128(6), akaTuak256(7),
+  usimTestAlgorithm(8), rfu2(9), gbaAuthenUsim(10), gbaAuthenISim(11),
+  mbmsAuthenUsim(12), eapClient(13), javacard(14), multos(15),
+  multipleUsimSupport(16), multipleIsimSupport(17), multipleCsimSupport(18),
+  berTlvFileSupport(19), dfLinkSupport(20), catTp(21), getIdentity(22),
+  profile-a-x25519(23), profile-b-p256(24), suciCalculatorApi(25),
+  dns-resolution(26), scp11ac(27), scp11c(28), s16mode(29), eaka(30)
+}
+
+RspCapability ::= BIT STRING {
+  additionalProfile(0), crlSupport(1), rpmSupport(2),
+  testProfileSupport(3), deviceInfoExtensibilitySupport(4)
+}
+
+CancelSessionReason ::= INTEGER {
+  endUserRejection(0), postponed(1), timeout(2), pprNotAllowed(3),
+  metadataMismatch(4), loadBppExecutionError(5), undefinedReason(127)
+}
+
+ServerSigned1 ::= SEQUENCE {
+  transactionId [0] TransactionId,
+  euiccChallenge [1] Octet16,
+  serverAddress [3] UTF8String,
+  serverChallenge [4] Octet16
+}
+
+SmdpSigned2 ::= SEQUENCE {
+  transactionId [0] TransactionId,
+  ccRequiredFlag BOOLEAN,
+  bppEuiccOtpk [APPLICATION 73] OCTET STRING OPTIONAL
+}
+
+NotificationMetadata ::= [47] SEQUENCE {
+  seqNumber [0] INTEGER,
+  profileManagementOperation [1] NotificationEvent,
+  notificationAddress UTF8String, -- untagged in SGP.22 (tag 0C)
+  iccid Iccid OPTIONAL
+}
+
+OtherSignedNotification ::= SEQUENCE {
+  tbsOtherNotification NotificationMetadata,
+  euiccNotificationSignature [APPLICATION 55] OCTET STRING,
+  euiccCertificate Certificate,
+  eumCertificate Certificate
+}
+
+EuiccSignPIR ::= [APPLICATION 55] OCTET STRING
+
+BppCommandId ::= INTEGER {
+  initialiseSecureChannel(0), configureISDP(1), storeMetadata(2),
+  storeMetadata2(3), replaceSessionKeys(4), loadProfileElements(5)
+}
+
+ErrorReason ::= INTEGER {
+  incorrectInputValues(1), invalidSignature(2), invalidTransactionId(3),
+  unsupportedCrtValues(4), unsupportedRemoteOperationType(5),
+  unsupportedProfileClass(6), scp03tStructureError(7), scp03tSecurityError(8),
+  installFailedDueToIccidAlreadyExistsOnEuicc(9),
+  installFailedDueToInsufficientMemoryForProfile(10),
+  installFailedDueToInterruption(11), installFailedDueToPEProcessingError(12),
+  installFailedDueToDataMismatch(13),
+  testProfileInstallFailedDueToInvalidNaaKey(14), pprNotAllowed(15),
+  installFailedDueToUnknownError(127)
+}
+
+ErrorResult ::= SEQUENCE {
+  bppCommandId BppCommandId,
+  errorReason ErrorReason,
+  simaResponse OCTET STRING OPTIONAL
+}
+
+SuccessResult ::= SEQUENCE {
+  aid [APPLICATION 15] OCTET STRING,
+  simaResponse OCTET STRING
+}
+
+ProfileInstallationResultData ::= [39] SEQUENCE {
+  transactionId [0] TransactionId,
+  notificationMetadata [47] NotificationMetadata,
+  smdpOid OBJECT IDENTIFIER,
+  finalResult [2] CHOICE {
+    successResult SuccessResult,
+    errorResult ErrorResult
+  }
+}
+
+ProfileInfoListRequest ::= [45] SEQUENCE {
+  searchCriteria [0] CHOICE {
+    isdpAid [APPLICATION 15] OctetTo16,
+    iccid Iccid,
+    profileClass [21] ProfileClass
+  } OPTIONAL,
+  tagList [APPLICATION 28] OCTET STRING OPTIONAL
+}
+
+ProfilePolicyAuthorisationRule ::= SEQUENCE {
+  pprIds PprIds,
+  allowedOperators SEQUENCE OF OperatorId,
+  pprFlags BIT STRING { consentRequired(0) }
+}
+
+RulesAuthorisationTable ::= SEQUENCE OF ProfilePolicyAuthorisationRule
+
+OperatorId ::= SEQUENCE {
+  mccMnc OCTET STRING (SIZE(3)),
+  gid1 OCTET STRING OPTIONAL,
+  gid2 OCTET STRING OPTIONAL
+}
+
+NotificationConfigurationInformation ::= SEQUENCE {
+  profileManagementOperation NotificationEvent,
+  notificationAddress UTF8String
+}
+
+DeviceCapabilities ::= SEQUENCE {
+  gsmSupportedRelease VersionType OPTIONAL,
+  utranSupportedRelease VersionType OPTIONAL,
+  cdma2000onexSupportedRelease VersionType OPTIONAL,
+  cdma2000hrpdSupportedRelease VersionType OPTIONAL,
+  cdma2000ehrpdSupportedRelease VersionType OPTIONAL,
+  eutranEpcSupportedRelease VersionType OPTIONAL,
+  contactlessSupportedRelease VersionType OPTIONAL,
+  rspCrlSupportedVersion VersionType OPTIONAL,
+  nrEpcSupportedRelease VersionType OPTIONAL,
+  nr5gcSupportedRelease VersionType OPTIONAL,
+  eutran5gcSupportedRelease VersionType OPTIONAL,
+  lpaSvn VersionType OPTIONAL,
+  catSupportedClasses OCTET STRING OPTIONAL,
+  euiccFormFactorType INTEGER OPTIONAL,
+  deviceAdditionalFeatureSupport SEQUENCE { naiSupport NULL OPTIONAL } OPTIONAL
+}
+
+DeviceInfo ::= SEQUENCE {
+  tac Octet4,
+  deviceCapabilities DeviceCapabilities,
+  imei Octet8 OPTIONAL
+}
+
+CertificationDataObject ::= SEQUENCE {
+  platformLabel UTF8String,
+  discoveryBaseURL UTF8String
+}
+
+DpProprietaryData ::= SEQUENCE {
+  dpOid OBJECT IDENTIFIER
+}
+
+EuiccSigned2 ::= SEQUENCE {
+  transactionId [0] TransactionId,
+  euiccOtpk [APPLICATION 73] OCTET STRING,
+  hashCc Octet32 OPTIONAL
+}
+
+PrepareDownloadResponseOk ::= SEQUENCE {
+  euiccSigned2 EuiccSigned2,
+  euiccSignature2 [APPLICATION 55] OCTET STRING
+}
+
+PrepareDownloadResponseError ::= SEQUENCE {
+  transactionId [0] TransactionId,
+  downloadErrorCode INTEGER {
+    invalidCertificate(1), invalidSignature(2), unsupportedCurve(3),
+    noSessionContext(4), invalidTransactionId(5), undefinedError(127)
+  }
+}
+
+AuthenticateResponseError ::= SEQUENCE {
+  transactionId [0] TransactionId,
+  authenticateErrorCode INTEGER {
+    invalidCertificate(1), invalidSignature(2), unsupportedCurve(3),
+    noSessionContext(4), invalidOid(5), euiccChallengeMismatch(6),
+    ciPKUnknown(7), undefinedError(127)
+  }
+}
+
+CtxParamsForCommonAuthentication ::= SEQUENCE {
+  matchingId [0] UTF8String OPTIONAL,
+  deviceInfo [1] DeviceInfo
+}
+
+CtxParams1 ::= CHOICE {
+  ctxParamsForCommonAuthentication CtxParamsForCommonAuthentication
+}
+
+EuiccCancelSessionSigned ::= SEQUENCE {
+  transactionId [0] TransactionId,
+  smdpOid OBJECT IDENTIFIER,
+  reason CancelSessionReason
+}
+
+CancelSessionResponseOk ::= SEQUENCE {
+  euiccCancelSessionSigned EuiccCancelSessionSigned,
+  euiccCancelSessionSignature [APPLICATION 55] OCTET STRING
+}
