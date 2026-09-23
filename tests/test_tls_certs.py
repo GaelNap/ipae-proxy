@@ -160,13 +160,17 @@ def test_leaf_matches_official_eim_profile(tmp_path):
     cert.extensions.get_extension_for_class(x509.AuthorityKeyIdentifier)
 
     # Validite pilotee par mitm_leaf_validity_days, pas par celle de la CA.
-    span_days = (cert.not_valid_after_utc - cert.not_valid_before_utc).days
+    # (Les proprietes *_utc n'existent qu'a partir de cryptography 42 ; les
+    # anciennes renvoient des datetimes naifs en UTC.)
+    from datetime import datetime, timedelta, timezone
+    not_before = getattr(cert, "not_valid_before_utc", None) or cert.not_valid_before.replace(tzinfo=timezone.utc)
+    not_after = getattr(cert, "not_valid_after_utc", None) or cert.not_valid_after.replace(tzinfo=timezone.utc)
+    span_days = (not_after - not_before).days
     assert span_days == cfg.mitm_leaf_validity_days
 
     # Antidatee largement : l'eUICC n'a pas d'horloge et peut se croire dans le
     # passe. Un certificat "emis aujourd'hui" lui paraitrait pas encore valide.
-    from datetime import datetime, timedelta, timezone
-    age = datetime.now(timezone.utc) - cert.not_valid_before_utc
+    age = datetime.now(timezone.utc) - not_before
     assert age > timedelta(days=cfg.mitm_leaf_backdate_days - 1)
 
 
