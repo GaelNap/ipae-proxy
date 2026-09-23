@@ -135,6 +135,8 @@ export type IpaeResultTone = 'ok' | 'ko' | 'warn' | 'neutral';
 export interface IpaeResult {
   text: string;
   tone: IpaeResultTone;
+  /** A longer explanation for the tooltip, when the text alone is short (the hint of a failed handshake). */
+  title?: string;
 }
 
 export interface IpaeFlag extends IpaeResult {
@@ -453,6 +455,18 @@ export interface HandshakeInfo {
   hint?: string;
 }
 
+/** One chunk a TLS session relayed, as a "plaintext" (mitm) or "bridge" (relay) event logged it. */
+export interface TlsChunk {
+  /** Index of the plaintext / bridge event. */
+  eventIndex: number;
+  direction: 'IPAe_TO_EIM' | 'EIM_TO_IPAe';
+  time: string;
+  timestamp: number;
+  length: number;
+  /** Upper-case hex of the bytes (DEBUG level). */
+  hex?: string;
+}
+
 export interface TlsEntry {
   mode: 'mitm' | 'relay';
   sni?: string;
@@ -474,6 +488,8 @@ export interface TlsEntry {
   /** "closed by the IPAe", "closed by the eIM", "idle timeout (120 s)", "reset", "error: …", "certificate error: …", "open". */
   endReason: string;
   error?: string;
+  /** The chunks relayed, in log order (DEBUG): the decrypted bytes of a mitm session, the raw TLS bytes of a relay session — what the exports rebuild frames from. */
+  chunks?: TlsChunk[];
   /** Relay mode only: the TLS records rebuilt from the bridged bytes (DEBUG). */
   records?: AnnotatedRecord[];
   /** What the records say of the handshake (relay mode). */
