@@ -1,0 +1,4 @@
+pyscard>=2.0
+
+[dev]
+pytest>=7

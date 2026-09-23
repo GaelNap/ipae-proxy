@@ -1,0 +1,8 @@
+Metadata-Version: 2.4
+Name: ipae-terminal-proxy
+Version: 0.1.0
+Summary: Banc de test / proxy eSIM IoT (IPAe) : modem CAT/BIP/TAC + proxy DNS/TLS
+Requires-Python: >=3.11
+Requires-Dist: pyscard>=2.0
+Provides-Extra: dev
+Requires-Dist: pytest>=7; extra == "dev"

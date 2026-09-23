@@ -1,0 +1,3 @@
+# Ce fichier n'est pas l'exemple de configuration.
+# L'exemple complet se trouve a la racine du depot : ../config.toml
+# (charge par defaut via ./config.toml ou $IPAE_CONFIG ; voir config.py).

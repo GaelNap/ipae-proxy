@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ipae-terminal-proxy"
+version = "0.1.0"
+description = "Banc de test / proxy eSIM IoT (IPAe) : modem CAT/BIP/TAC + proxy DNS/TLS"
+requires-python = ">=3.11"
+dependencies = ["pyscard>=2.0"]
+
+[project.optional-dependencies]
+dev = ["pytest>=7", "cryptography>=41"]
+# Double terminaison TLS avec CA locale (proxy.mitm_cert_mode = "ca").
+mitm = ["cryptography>=41"]
+
+[project.scripts]
+ipae-terminal-proxy = "ipae_terminal_proxy.cli:main"
+
+[tool.setuptools]
+packages = [
+    "ipae_terminal_proxy",
+    "ipae_terminal_proxy.modem",
+    "ipae_terminal_proxy.proxy",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -1,0 +1,2 @@
+[console_scripts]
+ipae-terminal-proxy = ipae_terminal_proxy.cli:main
