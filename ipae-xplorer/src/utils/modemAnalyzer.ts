@@ -1463,8 +1463,13 @@ export function analyzeModemLog(file: IpaeLogFile, apdus: IpaeApduExtraction): M
         if (e.event === 'tx') onTx(e);
         else if (e.event === 'rx') onRx(e);
         else if (e.event === 'retry_wrong_le') {
-          exchange.push(e.index);
-          exchangeClosed = false;
+          // Joins the 6C xx exchange just closed, so that the corrected tx that
+          // follows stays with it; at INFO level (no tx / rx events) there is
+          // nothing to join and the index must not linger in the holder.
+          if (exchange.length > 0) {
+            exchange.push(e.index);
+            exchangeClosed = false;
+          }
           if (init) touch(init.b, e);
           if (tac && !tac.done) touch(tac.b, e);
         } else if (isWarning(e)) warning(e);
