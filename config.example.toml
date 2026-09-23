@@ -1,0 +1,126 @@
+# ipae-terminal-proxy -- example configuration (every section and key of
+# ipae_terminal_proxy/config.py, with its default value unless stated).
+#
+# Copy this file to config.toml at the repository root: the bench reads
+# ./config.toml from the folder it is started in (or the file named by
+# $IPAE_CONFIG, or --config <file>). Resolution order, weakest to strongest:
+#   defaults (config.py)  <  config.toml  <  IPAE_<SECTION>_<KEY> env  <  CLI (--set section.key=value)
+#
+# Three keys are NOT at their default here, on purpose:
+#   logging.level = "DEBUG"                  ipaeXplorer needs the bytes (APDUs, channel data, HTTP bodies)
+#   proxy.mitm_max_tls_version = "TLSv1_2"   what the official eIM negotiates (README)
+#   proxy.mitm_ciphers = "ECDHE-ECDSA-AES128-GCM-SHA256"   idem (C02B)
+# Keys whose default is "unset" (None) are left commented out.
+
+[pcsc]
+reader_index = 0                       # which PC/SC reader, by position in the reader list (0 = first)
+# reader_name = "ACS ACR"              # unset by default; a substring of the reader name, wins over reader_index
+reconnect_backoff_initial_s = 1.0      # first wait after a failed connection (no reader, no card)
+reconnect_backoff_max_s = 30.0         # the wait never grows beyond this
+reconnect_backoff_factor = 2.0         # the wait is multiplied by this after every failure
+
+[proxy]
+local_host = "127.0.0.1"               # where the proxy listens and where the BIP channels connect
+local_port = 8443                      # idem (port)
+# corporate_proxy_url = "http://user:pass@proxy.corp:8080"   # unset by default: falls back to HTTPS_PROXY / https_proxy / HTTP_PROXY / http_proxy, else direct
+eim_hosts = [                          # names the synthetic DNS knows; any other name is answered too but flagged dns_unknown_host
+  "eim-demo-lab.eu.tac.thalescloud.io",
+  "eim-demo.eu.tac.thalescloud.io",
+  "eim-verizon-staginglab.us.tac.thalescloud.io",
+]
+default_eim_host = "eim-demo-lab.eu.tac.thalescloud.io"   # target when the ClientHello has no usable SNI and no DNS query came first
+eim_port = 443                         # port of the eIM servers
+dns_a_record = "127.0.0.1"             # A answer given for every name (the local proxy)
+dns_aaaa_record = "::1"                # AAAA answer given for every name
+dns_ttl_seconds = 60                   # TTL of the synthetic answers
+connect_timeout_s = 15.0               # TCP connect timeout towards the eIM (or the corporate proxy)
+tls_max_idle_s = 120                   # a TLS session with no traffic for this long is closed
+recv_buffer_bytes = 8192               # socket read size
+http_response_cap_bytes = 65536        # most bytes read of the corporate proxy's CONNECT answer
+
+# --- TLS termination -------------------------------------------------------
+tls_mode = "mitm"                      # "mitm" = double termination, the HTTP is logged in the clear; "relay" = raw bytes, TLS end to end
+peek_poll_s = 0.01                     # wait between two MSG_PEEK while classifying a connection (DNS or TLS)
+peek_timeout_s = 1.0                   # budget to gather the first bytes of a connection
+
+# Certificate presented to the IPAe (mode mitm)
+mitm_cert_mode = "ca"                  # "ca" = local CA + one leaf per SNI (needs cryptography); "static" = PEM files you provide
+# mitm_cert_file = "certs/{sni}.crt"   # unset by default; required with "static"; "{sni}" is replaced by the requested host name
+# mitm_key_file = "certs/{sni}.key"    # unset by default; required with "static"
+mitm_ca_cert_file = "certs/ipae-mitm-ca.crt"   # the local CA certificate (mode "ca"); created by gen-ca or at the first TLS session
+mitm_ca_key_file = "certs/ipae-mitm-ca.key"    # its private key
+mitm_ca_autogenerate = true            # create the CA when the two files are missing
+mitm_cert_dir = "certs/leaf"           # cache of the leaves issued per SNI (mode "ca")
+mitm_key_type = "ec"                   # "ec" (P-256) or "rsa" (2048) for the generated keys
+mitm_cert_validity_days = 3650         # validity of the generated CA
+mitm_leaf_validity_days = 730          # validity of a generated leaf (2 years, like the official ones)
+mitm_leaf_backdate_days = 400          # notBefore of a leaf is set this many days in the past (an eUICC's clock may lag); must be < mitm_leaf_validity_days
+
+# Upstream side (proxy -> eIM)
+mitm_verify_upstream = true            # verify the eIM certificate (false only for a test bench)
+# mitm_upstream_ca_file = "certs/Thales-DIS-MCS-TAC-ECDSA-CA.pem"   # unset by default; PEM file trusted for the eIM (a CA or the pinned server leaf; partial chains accepted)
+# mitm_client_cert_file = ""           # unset by default; client certificate if the eIM demands mTLS on the upstream branch
+# mitm_client_key_file = ""            # unset by default; its key
+
+mitm_min_tls_version = "TLSv1_2"       # lowest TLS version on both branches (an ssl.TLSVersion name)
+mitm_max_tls_version = "TLSv1_2"       # default: unset; pinned to what the official eIM uses (README)
+mitm_ciphers = "ECDHE-ECDSA-AES128-GCM-SHA256"   # default: unset; OpenSSL cipher list, the one the eIM negotiates (C02B)
+mitm_handshake_timeout_s = 15.0        # handshake timeout on the IPAe side
+mitm_log_plaintext = true              # log the decrypted bytes as TLS plaintext events (DEBUG)
+
+[tac]
+v3_aid_hex = "A00000084455F1279166010101"   # AID of the TACv3 applet selected on a logical channel
+get_eim_package_data_hex = "400101"    # data of the trigger APDU (GetEIMPackage)
+trigger_on_start = false               # send one trigger right after the connection to the card
+periodic_enabled = true                # send a trigger periodically
+interval_seconds = 105                 # period of the periodic trigger
+busy_retry_seconds = 5                 # retry delay when the modem is busy (open BIP channel, pending event...)
+
+[terminal]
+terminal_profile_hex = "FBF7FF7F1F0E0FCF4100001FE38698040740000000002000000000000000"   # 30-byte TERMINAL PROFILE
+imei_hex = "35374589362765F6"          # IMEI TLV value for PROVIDE LOCAL INFORMATION (01)
+device_info_tlv_hex = "A13F800411223344A12D800302000081030000008203000000830300000084030000008503000000860300000087030000008803020000820835374589362765F6"   # device information TLV (kept for reference)
+plmn_mcc = "208"                       # MCC of the location information
+plmn_mnc = "01"                        # MNC of the location information
+location_lac_hex = "0001"              # LAC (2 bytes)
+location_cell_id_hex = "0001"          # cell id (2 bytes)
+access_technology = 0x08               # access technology answered to PROVIDE LOCAL INFORMATION (06)
+usim_aid = "A0000000871002F230FF018907020000"   # USIM AID selected by the mobile-simulator init sequence
+
+[behavior]
+run_mobile_sim_init_sequence = true    # replay the SELECT / READ sequence of the mobile simulator after TERMINAL PROFILE
+auto_select_menu = false               # send a MENU SELECTION envelope for the item matching auto_select_menu_text
+auto_select_menu_text = "Get Eim Package"   # substring of the menu item to select
+retrigger_menu_after_timer_expiration = false   # select the item again after every TIMER EXPIRATION
+send_location_status_event = false     # send EVENT DOWNLOAD Location Status when the card asks for it
+send_timer_expiration_event = true     # send TIMER EXPIRATION envelopes when a timer expires
+# timer_expiration_override_seconds = 5.0   # unset by default; makes every timer expire after this many seconds instead of the requested value
+poll_interval_seconds_default = 1.0    # STATUS polling period before the card sends POLL INTERVAL
+main_loop_sleep_s = 0.1                # sleep of the modem main loop
+
+[bip]
+max_channel_data_per_terminal_response = 237   # most channel data bytes returned in one RECEIVE DATA response
+default_buffer_size = 1400             # buffer size when OPEN CHANNEL gives none
+max_buffer_size = 1400                 # buffer size offered at most (a larger request is answered "performed with modification")
+connect_timeout_s = 10.0               # TCP connect timeout towards the local proxy
+send_timeout_s = 10.0                  # send timeout on a channel socket
+read_wait_s = 5.0                      # wait for a server reply right after a SEND DATA
+socket_recv_bytes = 8192               # socket read size
+max_channels = 7                       # BIP channels open at once (1..7)
+
+[logging]
+level = "DEBUG"                        # default: "INFO"; DEBUG writes the payload bytes (hex), INFO only length + hash
+log_dir = "logs"                       # run folders logs/<process>_<date>_<time>_<pid>/ are created under this folder (relative to the working directory)
+console = true                         # key=value lines on stderr
+jsonl = true                           # write <process>.jsonl (one JSON object per event)
+human_log = true                       # write <process>.log (key=value lines)
+hash_payloads_at_info = true           # at INFO, add an 8-hex-char sha256 prefix of every payload
+
+[supervisor]
+restart_on_crash = true                # restart a child process that exits
+max_restarts = 5                       # give up after this many restarts within restart_window_s
+restart_window_s = 60.0                # window of the restart count
+restart_backoff_s = 2.0                # wait before restarting a child
+health_check_interval_s = 2.0          # how often the children are polled
+shutdown_grace_s = 10.0                # time given to the children to stop before they are killed
+start_proxy_first_delay_s = 1.0        # wait between the start of the proxy and the start of the modem
