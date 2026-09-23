@@ -190,6 +190,16 @@ class HttpTracer:
         )
 
     def _setup_body_framing(self) -> None:
+        # Une reponse 204, 304 ou 1xx n'a jamais de corps (RFC 7230 §3.3.3),
+        # quels que soient ses en-tetes : sans ce cas, un 204 sans Content-Length
+        # basculerait en lecture jusqu'a la fermeture et avalerait toutes les
+        # reponses suivantes de la session keep-alive.
+        if self._start_line.startswith("HTTP/"):
+            parts = self._start_line.split(" ", 2)
+            status = parts[1] if len(parts) > 1 else ""
+            if status in ("204", "304") or status.startswith("1"):
+                return
+
         transfer_encoding = self._headers.get("transfer-encoding", "").lower()
 
         if "chunked" in transfer_encoding:

@@ -144,3 +144,20 @@ def test_request_without_body(tmp_path):
     req = _by_event(tmp_path, "request")[0]
     assert req["method"] == "GET" and req["path"] == "/health"
     assert not _by_event(tmp_path, "body")
+
+
+def test_204_without_length_keeps_keepalive(tmp_path):
+    _configure(tmp_path)
+    tracer = HttpTracer("EIM_TO_IPAe")
+
+    tracer.feed(
+        b"HTTP/1.1 204 No Content\r\nServer: eim\r\n\r\n"     # pas de corps, pas de Content-Length
+        b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n"
+        b"Content-Length: 2\r\n\r\nok"
+    )
+
+    statuses = [e["status"] for e in _by_event(tmp_path, "response")]
+    assert statuses == ["204", "200"]                  # le 200 n'est pas avale par le 204
+
+    body = _by_event(tmp_path, "body")[0]
+    assert body["text"] == "ok"
