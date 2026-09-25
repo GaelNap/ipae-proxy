@@ -92,14 +92,19 @@ function handshakeText(h: HandshakeInfo | undefined): string {
 
 const CARRIED_TEXT: Record<string, string> = { dns: 'DNS', tls: 'TLS', unknown: 'unknown payload', empty: 'nothing' };
 
-/** "63 B → 6 B": the body sizes of an exchange (a 204 carries none). */
+/**
+ * "63 B → 6 B": the body sizes of an exchange. Without Content-Length / chunked a request carries no
+ * body and a 204 none either (http_trace.py); a response runs until the connection closes, so its size
+ * is unknown until its body arrives.
+ */
 function sizesText(en: HttpEntry): string {
   const size = (m: HttpMessage | undefined, noContent = false) => {
     if (!m) return '—';
     const n = m.body?.length ?? m.contentLength ?? (noContent ? 0 : undefined);
     return n === undefined ? '?' : byteCountText(n);
   };
-  return `${size(en.request)} → ${size(en.response, en.response?.status === 204)}`;
+  const chunked = /chunked/i.test(en.request?.transferEncoding ?? '');
+  return `${size(en.request, !chunked)} → ${size(en.response, en.response?.status === 204)}`;
 }
 
 /** "GetEimPackageRequest → GetEimPackageResponse (eimPackageError: noEimPackageAvailable (1))". */
@@ -207,9 +212,26 @@ export function ProxyEventMain({ ev, ctx }: { ev: ProxyEvent; ctx: ProxyViewCont
       return (
         <span className={LINE}>
           <ModePill mode={e.mode} />
-          <span className="text-[#6b7290]">SNI</span>
-          <HostText host={e.sni ?? hostOfTarget(e.target)} book={ctx.serverNames} />
-          {e.sniFallback && <span className="text-[#fbbf24]">(fallback)</span>}
+          {e.sniFallback ? (
+            // The ClientHello carried no usable SNI: the name shown is where the proxy connected, not what the card sent.
+            <>
+              {e.sni ? (
+                <>
+                  <span className="text-[#6b7290]">SNI</span>
+                  <span className="font-mono text-[#5eead4]">{e.sni}</span>
+                  <span className="text-[#fbbf24]">invalid → target</span>
+                </>
+              ) : (
+                <span className="text-[#fbbf24]">no SNI → target</span>
+              )}
+              <HostText host={hostOfTarget(e.target)} book={ctx.serverNames} />
+            </>
+          ) : (
+            <>
+              <span className="text-[#6b7290]">SNI</span>
+              <HostText host={e.sni} book={ctx.serverNames} />
+            </>
+          )}
           {e.mode === 'mitm' && (
             <span className={client?.result === 'failure' ? 'text-[#f87171]' : 'text-[#6b7290]'}>
               IPAe {client ? (client.result === 'failure' ? 'handshake failed' : [tlsVersionText(client.tlsVersion), client.cipher, handshakeMs(client.durationMs)].filter(Boolean).join(' · ')) : '—'}
@@ -277,8 +299,13 @@ export function proxyEventMainText(ev: ProxyEvent, serverNames: ServerNameBook =
     }
     case 'tls': {
       const e = ev.entry;
-      const host = e.sni ?? hostOfTarget(e.target);
-      const parts = [e.mode.toUpperCase(), `SNI ${serverNameOf(serverNames, host) ?? host ?? '—'}${e.sniFallback ? ' (fallback)' : ''}`];
+      const parts = [e.mode.toUpperCase()];
+      if (e.sniFallback) {
+        const target = hostOfTarget(e.target);
+        parts.push(`${e.sni ? `SNI ${e.sni} invalid` : 'no SNI'} → target ${serverNameOf(serverNames, target) ?? target ?? '—'}`);
+      } else {
+        parts.push(`SNI ${serverNameOf(serverNames, e.sni) ?? e.sni ?? '—'}`);
+      }
       if (e.mode === 'mitm') {
         parts.push(`IPAe ${e.clientHandshake ? handshakeText(e.clientHandshake) : '—'}`);
         const up = e.upstreamHandshake;

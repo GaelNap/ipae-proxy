@@ -702,9 +702,10 @@ export function analyzeProxyLog(file: IpaeLogFile): ProxyOverview {
     if (error) ref.entry.error = error;
     const k = tlsOpen.indexOf(ref);
     if (k >= 0) tlsOpen.splice(k, 1);
-    ref.http.filling = undefined;
-    ref.http.answering = undefined;
-    ref.http.awaiting = [];
+    // The tracers are closed after the end event is logged (tls_mitm.py _pump's finally): the body of
+    // a response without Content-Length follows the end of its session, so its HTTP state stays reachable.
+    dropTrailing();
+    trailing = ref;
     finishTls(ref);
     // The thread of the connection ends with its session: server.py logs no connection_closed for it.
     if (ref.conn && !ref.conn.done) endConnection(ref.conn, e, reason, endReasonResult(reason, error));
@@ -860,8 +861,27 @@ export function analyzeProxyLog(file: IpaeLogFile): ProxyOverview {
   /** Lines of a stream the pass could not tie to a session (a log cut in the middle of one). */
   const orphanHttp: HttpHolder = { awaiting: [] };
 
-  /** The most recent open session whose HTTP state satisfies the test, else the orphan holder. */
+  /**
+   * The session that just ended, while the "body" / "headers" lines its tracers flush at close
+   * (http_trace.py close: a response without Content-Length ends with the connection) follow its end event.
+   */
+  let trailing: TlsRef | undefined;
+
+  /** An HTTP line that may still belong to the session that just ended. */
+  const isHttpTail = (e: IpaeLogEvent) => e.component === 'HTTP' && (e.event === 'body' || e.event === 'headers' || e.event === 'trace_disabled');
+
+  /** The session that just ended is over for good: the lines that follow are another session's. */
+  function dropTrailing(): void {
+    if (!trailing) return;
+    trailing.http.filling = undefined;
+    trailing.http.answering = undefined;
+    trailing.http.awaiting = [];
+    trailing = undefined;
+  }
+
+  /** The session that just ended if its HTTP state satisfies the test, else the most recent open one that does, else the orphan holder. */
   const holderWhere = (test: (h: HttpHolder) => boolean): { holder: HttpHolder; tls?: TlsRef } => {
+    if (trailing && test(trailing.http)) return { holder: trailing.http, tls: trailing };
     for (let i = tlsOpen.length - 1; i >= 0; i--) if (test(tlsOpen[i].http)) return { holder: tlsOpen[i].http, tls: tlsOpen[i] };
     if (test(orphanHttp)) return { holder: orphanHttp };
     const cur = currentTls();
@@ -995,7 +1015,7 @@ export function analyzeProxyLog(file: IpaeLogFile): ProxyOverview {
       }
       case 'trace_disabled': {
         // The stream is not HTTP: the tracer of that direction gave up.
-        const ref = currentTls();
+        const ref = currentTls() ?? trailing;
         if (!ref) return;
         touch(ref.b, e);
         const direction = directionOf(e);
@@ -1013,6 +1033,7 @@ export function analyzeProxyLog(file: IpaeLogFile): ProxyOverview {
   for (const e of events) {
     if (isError(e)) stats.errors++;
     else if (e.level === 'WARNING') stats.warnings++;
+    if (!isHttpTail(e)) dropTrailing();
 
     switch (e.component) {
       case 'LOG':
