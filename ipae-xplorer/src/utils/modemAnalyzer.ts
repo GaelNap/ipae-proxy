@@ -408,6 +408,8 @@ export function analyzeModemLog(file: IpaeLogFile, apdus: IpaeApduExtraction): M
   /** The channel whose OPEN CHANNEL terminal response is still to come. */
   let channelAwaitingOpen: ChannelRef | undefined;
   let lastChannel: ChannelRef | undefined;
+  /** A card_lost was seen and no shutdown yet: the next close_all is the recovery's, not the shutdown's. */
+  let lostPending = false;
 
   // ----- envelopes
 
@@ -450,7 +452,8 @@ export function analyzeModemLog(file: IpaeLogFile, apdus: IpaeApduExtraction): M
     if (ref.done) return;
     ref.done = true;
     ref.b.openEnded = false;
-    if (ref.entry.sessionId === undefined) ref.entry.sessionId = ref.connectSessionId;
+    // No fallback on the connect's id: session.renew() runs after the connect,
+    // so that id is the previous session's; without a later event it stays unknown.
   };
 
   const onConnect = (e: IpaeLogEvent) => {
@@ -473,6 +476,10 @@ export function analyzeModemLog(file: IpaeLogFile, apdus: IpaeApduExtraction): M
     b.openEnded = true;
     setResult(b, 'Connected', 'ok');
     card = { b, entry, connectSessionId: e.sessionId, closing: false, done: false };
+    // A new card: nothing of the previous session's last exchange may attach to its commands.
+    exchange = [];
+    exchangeClosed = true;
+    lostPending = false;
     retries = 0;
     lastRetryError = undefined;
     retryIndexes = [];
@@ -496,7 +503,9 @@ export function analyzeModemLog(file: IpaeLogFile, apdus: IpaeApduExtraction): M
       card.closing = true;
       touch(card.b, e);
     }
-    endOfSession(e, e.error ?? text);
+    // The recovery (bip.reset → close_all) follows: those closes are not a shutdown.
+    lostPending = true;
+    endOfSession(e, e.error ?? text, 'lost');
   };
 
   const onDisconnect = (e: IpaeLogEvent) => {
@@ -507,7 +516,7 @@ export function analyzeModemLog(file: IpaeLogFile, apdus: IpaeApduExtraction): M
         setResult(card.b, 'Disconnected', 'neutral');
         card.b.openEnded = false;
         card.closing = true;
-        endOfSession(e, 'disconnected');
+        endOfSession(e, 'disconnected', 'shutdown');
       }
     }
   };
@@ -721,6 +730,7 @@ export function analyzeModemLog(file: IpaeLogFile, apdus: IpaeApduExtraction): M
     else if (entry.closedBy === 'card') setResult(ref.b, 'Closed', 'ok');
     else if (entry.closedBy === 'server') setResult(ref.b, 'Server closed', 'warn');
     else if (entry.closedBy === 'shutdown') setResult(ref.b, 'Closed at shutdown', 'neutral');
+    else if (entry.closedBy === 'card-lost') setResult(ref.b, 'Closed (card lost)', 'warn');
     else setResult(ref.b, 'Not closed', 'warn');
   }
 
@@ -924,7 +934,7 @@ export function analyzeModemLog(file: IpaeLogFile, apdus: IpaeApduExtraction): M
           if (!ref) continue;
           channels.delete(id);
           touch(ref.b, e);
-          if (ref.entry.closedBy === 'never') ref.entry.closedBy = 'shutdown';
+          if (ref.entry.closedBy === 'never') ref.entry.closedBy = lostPending ? 'card-lost' : 'shutdown';
           finalizeChannel(ref);
         }
         return;
@@ -1221,19 +1231,23 @@ export function analyzeModemLog(file: IpaeLogFile, apdus: IpaeApduExtraction): M
   // Session boundaries
 
   /** The card is gone (lost, disconnected, shut down): nothing pending survives. */
-  function endOfSession(e: IpaeLogEvent, reason: string): void {
+  function endOfSession(e: IpaeLogEvent, reason: string, how: 'lost' | 'shutdown'): void {
     flushPending();
     endInit(e);
     if (tac && !tac.done) finishTac(tac, e, 'Failed', 'ko', reason);
     tac = undefined;
     tacCounting = undefined;
     for (const ref of timers.values()) {
-      // timers.reset(): the modem forgets them silently.
+      // timers.reset() after a card loss: the modem forgets them silently. At a
+      // clean shutdown they were simply still running (state stays 'running').
       touch(ref.b, e);
-      setResult(ref.b, 'Reset (card lost)', 'neutral');
+      if (how === 'lost') setResult(ref.b, 'Reset (card lost)', 'warn');
+      else setResult(ref.b, 'Running at shutdown', 'neutral');
       ref.b.openEnded = false;
     }
     timers.clear();
+    exchange = [];
+    exchangeClosed = true;
     expired = [];
     envelopeQueue.length = 0;
     envelopeAwaitingRx = undefined;
@@ -1266,7 +1280,8 @@ export function analyzeModemLog(file: IpaeLogFile, apdus: IpaeApduExtraction): M
           touch(init.b, e);
           const sw = str(e.fields.sw)?.toUpperCase() ?? '';
           init.entry.sw = sw;
-          setResult(init.b, sw ? `SW ${sw}` : 'No status word', sw === '9000' ? 'ok' : 'ko');
+          // 91xx is the normal answer: a proactive command is pending.
+          setResult(init.b, sw ? `SW ${sw}` : 'No status word', swOk(sw) ? 'ok' : 'ko');
         }
         return;
       case 'mobile_sim_init':
@@ -1369,7 +1384,8 @@ export function analyzeModemLog(file: IpaeLogFile, apdus: IpaeApduExtraction): M
           }
           closeCard(card);
         }
-        endOfSession(e, 'shutdown');
+        lostPending = false;
+        endOfSession(e, 'shutdown', 'shutdown');
         const b = make('shutdown', { result: e.result }, e);
         setResult(b, e.result === 'success' ? 'Stopped' : e.result ?? 'Stopped', e.result === 'success' ? 'neutral' : 'warn');
         return;
@@ -1412,10 +1428,19 @@ export function analyzeModemLog(file: IpaeLogFile, apdus: IpaeApduExtraction): M
     exchangeClosed = false;
     const hex = e.hex ?? '';
 
-    if (card && !card.done && !card.closing && !repeated) card.entry.apduCount++;
+    if (card && !card.done && !card.closing) {
+      if (!repeated && !e.error) card.entry.apduCount++;
+      // The seq is 1-based and renewed with the session: the seq of a failed
+      // tx is the count of APDUs sent so far, the only count at INFO level.
+      if (e.seq !== undefined) card.entry.apduCount = Math.max(card.entry.apduCount, e.seq);
+    }
     if (e.error) {
-      // The card was lost while sending: the CAT card_lost follows.
-      if (card && !card.done) touch(card.b, e);
+      // The card was lost while sending: the CAT card_lost follows. No rx will
+      // close the exchange, so it must not linger and open the next session's
+      // commands at the card-loss line.
+      if (card && !card.done) card.b.ev.eventIndexes.push(...exchange);
+      exchange = [];
+      exchangeClosed = true;
       envelopeAwaitingRx = undefined;
       if (init && !repeated) {
         touch(init.b, e);
@@ -1501,10 +1526,7 @@ export function analyzeModemLog(file: IpaeLogFile, apdus: IpaeApduExtraction): M
 
   flushPending();
   for (const ref of allChannels) finalizeChannel(ref);
-  if (card && !card.done) {
-    if (card.closing) closeCard(card);
-    else if (card.entry.sessionId === undefined) card.entry.sessionId = card.connectSessionId;
-  }
+  if (card && !card.done && card.closing) closeCard(card);
 
   // =========================================================================
   // Finish: spans, search texts, keys, order

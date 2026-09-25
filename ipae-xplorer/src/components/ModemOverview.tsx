@@ -176,6 +176,7 @@ const CLOSED_BY_TEXT: Record<string, string> = {
   card: 'the card (CLOSE CHANNEL)',
   server: 'the server',
   shutdown: 'the shutdown (close_all)',
+  'card-lost': 'the card loss (close_all of the recovery)',
   never: 'nobody — still open at the end of the log',
 };
 
@@ -579,7 +580,7 @@ function CardSessionCard({ ev, ctx }: { ev: ModemEventOf<'card'>; ctx: ModemView
       <Facts
         facts={facts(
           fact('Reader', e.reader || '—'),
-          fact('Session', e.sessionId, { accent: 'text-[#5eead4]', copy: true }),
+          fact('Session', e.sessionId ?? '—', { accent: 'text-[#5eead4]', copy: e.sessionId !== undefined }),
           fact('APDUs', e.apduCount),
           e.retries > 0 ? fact('Connection retries', e.retries, { accent: 'text-[#fbbf24]', title: 'connect_retry events before this connection' }) : undefined,
           fact('Last retry error', e.lastRetryError, { accent: 'text-[#fbbf24]' }),

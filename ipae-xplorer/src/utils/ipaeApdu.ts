@@ -103,7 +103,16 @@ export function extractApduItems(events: IpaeLogEvent[]): IpaeApduExtraction {
       const commandHex = e.hex ?? '';
       if (e.hex !== undefined) hexAvailable = true;
       if (e.error) {
-        // A transmit that failed (card lost): no answer will come.
+        // A transmit that failed (card lost): no answer will come. pcsc.py logs
+        // it twice with the same seq — the DEBUG tx before the transmit, then
+        // this ERROR one — so at DEBUG level it completes the pending item
+        // instead of adding an empty row.
+        const k = e.seq !== undefined ? pending.findIndex(p => p.seq === e.seq) : -1;
+        if (k >= 0) {
+          const item = pending.splice(k, 1)[0];
+          item.error = e.error;
+          continue;
+        }
         const item: IpaeTraceItem = {
           id: items.length,
           instructionName: commandHex ? ipaeInstructionName(commandHex, '') : '—',

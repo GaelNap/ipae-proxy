@@ -254,7 +254,7 @@ export interface ChannelEntry {
   /** The card sent a TLS alert: it closed the session itself. */
   tlsAlertSent: boolean;
   serverDisconnected: boolean;
-  closedBy: 'card' | 'server' | 'shutdown' | 'never';
+  closedBy: 'card' | 'server' | 'shutdown' | 'card-lost' | 'never';
   closeSw?: string;
   /** Sessions ids of the BIP session in the APDU-derived analysis (card-trace layer), when found. */
   bipSessionId?: number;
