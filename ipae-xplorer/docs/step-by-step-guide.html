@@ -8,9 +8,18 @@
   /* Small additions for this guide only; everything else comes from doc-style.css. */
   .kv { font-family: "JetBrains Mono", Consolas, monospace; font-size: 8.8pt; }
   pre.diagram { white-space: pre; word-break: normal; overflow: hidden; font-size: 8.2pt; }
-  pre.annot { font-size: 8.2pt; }
-  table.narrow td:first-child, table.narrow th:first-child { white-space: nowrap; }
+  pre.annot { font-size: 7.8pt; }
+  pre.long { page-break-inside: auto; }
+  table.narrow td:first-child, table.narrow th:first-child { width: 30%; }
+  table.exports th:nth-child(1) { width: 15%; }
+  table.exports th:nth-child(2) { width: 41%; }
+  table.exports th:nth-child(3) { width: 20%; }
+  table.exports th:nth-child(4) { width: 24%; }
+  thead { display: table-header-group; }
   .legend td:first-child { font-weight: 600; white-space: nowrap; }
+  table.wide td:first-child { white-space: normal; width: 38%; }
+  table.sym td:first-child { width: 42%; }
+  table.sym td { overflow-wrap: anywhere; }
   .muted { color: var(--muted); }
 </style>
 </head>
@@ -22,7 +31,7 @@
   <h1>From launching the bench to reading its logs in ipaeXplorer</h1>
   <div class="subtitle">A step-by-step guide for an engineer with the repository, a PC, a PC/SC reader and an IPAe eUICC — on Windows (PowerShell) or Linux (bash): install the bench, configure it, run it, find its logs, and read them tab by tab in the web application.</div>
   <div class="meta">
-    2026-09-23 &nbsp;·&nbsp; ipae-terminal-proxy 0.1.0 &nbsp;·&nbsp; ipaeXplorer 0.1.0 &nbsp;·&nbsp; branch <span class="file">claude/serene-maxwell-hlz4by</span><br>
+    2026-09-25 &nbsp;·&nbsp; ipae-terminal-proxy 0.1.0 &nbsp;·&nbsp; ipaeXplorer 0.1.0 &nbsp;·&nbsp; branch <span class="file">claude/serene-maxwell-hlz4by</span><br>
     Everything in this guide was read from the code of the two projects; the console lines quoted are the ones the code logs, and the sample lines come from <span class="file">ipae-xplorer/samples/</span>. Where a fact could not be checked here (Windows-only behaviour, what a given eUICC trusts), the text says so.
   </div>
 </div>
@@ -34,9 +43,9 @@
     <li>1. What you get at the end</li>
     <li class="l2">1.1 The result · 1.2 The big picture · 1.3 The two log files and the web application</li>
     <li>2. Prerequisites and installation</li>
-    <li class="l2">2.1 Python · 2.2 PC/SC and pyscard · 2.3 cryptography · 2.4 Node.js, browser, Wireshark · 2.5 Clone and folder layout</li>
+    <li class="l2">2.1 Python · 2.2 The PC/SC driver and pyscard · 2.3 cryptography · 2.4 Node.js, a browser, Wireshark · 2.5 Clone the repository and check out the branch</li>
     <li>3. Install the bench</li>
-    <li class="l2">3.1 pip install · 3.2 The help text · 3.3 Run the tests</li>
+    <li class="l2">3.1 Install the package in place · 3.2 Check the command and read its help · 3.3 Run the tests</li>
     <li>4. Configure the bench</li>
     <li class="l2">4.1 The four layers · 4.2 config.example.toml → config.toml · 4.3 The TLS block · 4.4 Certificates: three options · 4.5 The eIM side: mitm_upstream_ca_file · 4.6 Corporate proxy and environment variables</li>
     <li>5. Run the bench</li>
@@ -44,7 +53,7 @@
     <li>6. Find and read the logs</li>
     <li class="l2">6.1 The logs/ folder · 6.2 .log versus .jsonl, INFO versus DEBUG · 6.3 The fields of a line · 6.4 A quick look with analyse.py · 6.5 A PowerShell filter</li>
     <li>7. Install and start ipaeXplorer</li>
-    <li class="l2">7.1 npm install, npm run dev · 7.2 A production build · 7.3 The tab strip</li>
+    <li class="l2">7.1 Install the dependencies and start the development server · 7.2 Or build it once and serve the build · 7.3 The tab strip</li>
     <li>8. Load the logs</li>
     <li class="l2">8.1 Load log file(s)… · 8.2 Load logs folder… · 8.3 No drag and drop · 8.4 The Loaded files card and its warnings</li>
     <li>9. Read each tab</li>
@@ -55,6 +64,7 @@
     <li class="l2">11.1 Start the bridge · 11.2 Options · 11.3 In the application · 11.4 Stop, Clear, Close · 11.5 The Windows note</li>
     <li>12. The two INI files next to the application</li>
     <li>13. The TLS parser and ASN.1 parser tabs</li>
+    <li class="l2">13.1 TLS parser · 13.2 ASN.1 parser</li>
     <li>14. Troubleshooting</li>
     <li>15. Glossary</li>
   </ol>
@@ -102,7 +112,7 @@
 <p>Each process writes one folder per execution under <code>logs/</code>, with the same events in two formats: <code>&lt;process&gt;.log</code> (one <code>key=value</code> line per event, what the console shows) and <code>&lt;process&gt;.jsonl</code> (one JSON object per line). The supervisor (<code>ipae-terminal-proxy run</code>) writes a third folder, <code>supervisor_*</code>. At level DEBUG the files hold every byte (APDUs, channel data, decrypted HTTP); at INFO they hold lengths and hashes only. The web application reads either format, prefers the <code>.jsonl</code>, and needs DEBUG to show bytes.</p>
 
 <!-- ======================================================================= -->
-<h2 id="s2" class="pagebreak">2. Prerequisites and installation</h2>
+<h2 id="s2">2. Prerequisites and installation</h2>
 
 <h3>2.1 Python</h3>
 <p>The bench needs <strong>Python 3.11 or newer</strong> (<code>pyproject.toml</code>: <code>requires-python = "&gt;=3.11"</code>; the configuration is read with the standard <code>tomllib</code> module, which appeared in 3.11), <code>pip</code>, and <code>git</code> to clone the repository.</p>
@@ -120,7 +130,8 @@ git --version</code></pre>
 <p>The modem talks to the card with <strong>pyscard</strong> (<code>from smartcard.System import readers</code> in <code>modem/pcsc.py</code>). pyscard sits on the PC/SC layer of the operating system: on Windows the smart card service is part of the system and a USB CCID reader normally needs no extra driver; on Linux the <code>pcscd</code> daemon and the CCID driver must be installed and running (package names depend on the distribution — this was not verified here).</p>
 <pre><code># anywhere — PowerShell (Windows): the wheel published on PyPI installs without a compiler
 py -3 -m pip install pyscard</code></pre>
-<pre><code># anywhere — bash (Linux): pip may need to build pyscard (swig + pcsclite headers), or use the distribution package
+<pre><code># anywhere — bash (Linux): pip may need to build pyscard (swig + pcsclite headers),
+# or use the distribution package
 python3 -m pip install pyscard</code></pre>
 <p>Check that pyscard sees your reader with the same call the bench makes at connection time:</p>
 <pre><code># anywhere, with the reader plugged in and the card inserted — PowerShell
@@ -149,18 +160,18 @@ git clone &lt;url of the ipae-proxy repository&gt; ipae-proxy
 cd ipae-proxy
 git checkout claude/serene-maxwell-hlz4by
 git log --oneline -1</code></pre>
-<p class="expect">the last commit of the branch (here: <code>eff492b ipae-xplorer: samples check script (npm run check:samples)</code>).</p>
+<p class="expect">the last commit of the branch, on one line (its hash and message change with every commit pushed to the branch).</p>
 <p>The repository root is the working directory of every bench command (the bench reads <code>./config.toml</code> and writes <code>./logs/</code> there); <code>ipae-xplorer/</code> is the working directory of every npm command. Its layout:</p>
 <div class="filecard"><div class="path">README.md · pyproject.toml · analyse.py · config.example.toml</div><div class="role">The bench's README (in French), its packaging (name <code>ipae-terminal-proxy</code>, version 0.1.0, the console script, the extras), a small log analyser, and the example configuration this guide starts from (section 4.2). There is no <code>config.toml</code> and no <code>certs/</code> folder in the repository: you create them.</div></div>
 <div class="filecard"><div class="path">ipae_terminal_proxy/</div><div class="role">The Python package: <code>cli.py</code> (sub-commands run / modem / proxy / gen-ca, the supervisor), <code>config.py</code> (the layered configuration), <code>logging_setup.py</code> (the two log files), <code>modem/</code> (pcsc, cat, tlv, bip, timers, terminal, constants), <code>proxy/</code> (server, dns, tls_relay, tls_mitm, tls_certs, http_trace).</div></div>
-<div class="filecard"><div class="path">tests/</div><div class="role">86 pytest tests (TLV, CAT, timers, config, logging, DNS, relay, certificates, HTTP trace, the double TLS handshake in loopback, the proactive dispatch through a fake PC/SC transport).</div></div>
+<div class="filecard"><div class="path">tests/</div><div class="role">87 pytest tests (TLV, CAT, BIP, timers, config, logging, DNS, relay, certificates, HTTP trace, the double TLS handshake in loopback, the proactive dispatch through a fake PC/SC transport).</div></div>
 <div class="filecard"><div class="path">logs/</div><div class="role">Created by the bench at the first run (ignored by git). One folder per process and per execution.</div></div>
 <div class="filecard"><div class="path">ipae-xplorer/</div><div class="role">The web application: <code>src/</code> (components, utils, live), <code>public/servers.ini</code> and <code>public/asn1-workflow.ini</code>, <code>local-bridge/</code> (the live-mode bridge), <code>samples/</code> (a complete run made without a card), <code>tools/</code> (simulate_run.py, screenshot-tabs.mjs, html-to-pdf.mjs, check-samples.mjs), <code>docs/</code> (this guide, its screenshots), <code>DESIGN.md</code>, <code>README.md</code>.</div></div>
 
 <!-- ======================================================================= -->
 <h2 id="s3">3. Install the bench</h2>
 
-<div class="step"><h3><span class="n">1</span>Install the package in place</h3>
+<div class="step"><h3><span class="n">3.1</span>Install the package in place</h3>
 <p>A virtual environment keeps the bench's dependencies apart; it is optional but recommended. The <code>-e</code> flag installs the package in "editable" mode, so the code of the checkout is what runs.</p>
 <pre><code># repo root — PowerShell (Windows)
 py -3 -m venv .venv
@@ -174,7 +185,7 @@ python -m pip install -e ".[dev]"</code></pre>
 <p class="expect">pip ends with <code>Successfully installed ipae-terminal-proxy-0.1.0 …</code> and the command <code>ipae-terminal-proxy</code> exists in the environment.</p>
 </div>
 
-<div class="step"><h3><span class="n">2</span>Check the command and read its help</h3>
+<div class="step"><h3><span class="n">3.2</span>Check the command and read its help</h3>
 <pre><code># repo root, environment activated
 ipae-terminal-proxy --help
 ipae-terminal-proxy run --help</code></pre>
@@ -229,28 +240,33 @@ options:
   --tls-mode {mitm,relay}
                         mitm = double terminaison TLS (journalise le clair) ;
                         relay = relais d'octets, TLS bout-en-bout</code></pre>
-<p>The four sub-commands (<code>modem</code>, <code>proxy</code>, <code>gen-ca</code>) accept the same options as <code>run</code>. Every option is a shortcut for a configuration override (section 4.1): <code>--log-level DEBUG</code> is <code>--set logging.level=DEBUG</code>, <code>--no-tac</code> is <code>--set tac.periodic_enabled=false</code>, and so on.</p>
+<p>The three other sub-commands (<code>modem</code>, <code>proxy</code>, <code>gen-ca</code>) accept the same options as <code>run</code>. Every option is a shortcut for a configuration override (section 4.1): <code>--log-level DEBUG</code> is <code>--set logging.level=DEBUG</code>, <code>--no-tac</code> is <code>--set tac.periodic_enabled=false</code>, and so on.</p>
 <div class="callout tip"><div class="t">If <code>ipae-terminal-proxy</code> is "not found"</div>The scripts folder of the interpreter is not on the PATH, or the environment is not activated. The module form works everywhere the package is importable and is what the supervisor itself uses to start its children: <code>python -m ipae_terminal_proxy.cli run --config config.toml</code>. This guide writes <code>ipae-terminal-proxy</code>; read <code>python -m ipae_terminal_proxy.cli</code> if you prefer.</div>
 </div>
 
-<div class="step"><h3><span class="n">3</span>Run the tests</h3>
+<div class="step"><h3><span class="n">3.3</span>Run the tests</h3>
 <pre><code># repo root, environment activated (pytest comes with the [dev] extra)
 pytest</code></pre>
-<p>The suite needs no reader and no network (the card is a fake transport, the TLS tests run in loopback). Run here with cryptography 41.0.7, it gave:</p>
-<pre><code>FAILED tests/test_tls_certs.py::test_leaf_matches_official_eim_profile - AttributeError: '…Certificate' object has no attribute 'not_valid_after_utc'
-1 failed, 85 passed in 3.37s</code></pre>
-<p class="expect"><strong>85 tests pass.</strong> The one that may fail, <code>test_leaf_matches_official_eim_profile</code>, checks the profile of a leaf certificate generated in mode <code>ca</code> and reads <code>cert.not_valid_after_utc</code>, an attribute that the cryptography installed here (41.0.7) does not have; a newer cryptography should make it pass (not verified here). The bench itself does not use that attribute: the failure says nothing about the bench. <code>pytest --collect-only -q</code> reports <code>86 tests collected</code>.</p>
+<p>The suite needs no reader and no network (the card is a fake transport, the TLS tests run in loopback). Run here with Python 3.11.15 and cryptography 41.0.7, it gave:</p>
+<pre><code>........................................................................ [ 82%]
+...............                                                          [100%]
+87 passed in 3.28s</code></pre>
+<p class="expect"><strong>87 passed.</strong> <code>pytest --collect-only -q</code> reports <code>87 tests collected</code>. The certificate tests accept cryptography 41 as well as 42 and newer.</p>
 </div>
 
 <!-- ======================================================================= -->
-<h2 id="s4" class="pagebreak">4. Configure the bench</h2>
+<h2 id="s4">4. Configure the bench</h2>
 
 <h3>4.1 The four layers</h3>
 <p><code>config.py</code> builds the configuration in four layers, each one overriding the previous:</p>
 <pre class="diagram">  defaults (dataclasses in config.py)
-     &lt;  config.toml   (--config FILE, else $IPAE_CONFIG, else ./config.toml if it exists in the working directory)
-        &lt;  environment variables IPAE_&lt;SECTION&gt;_&lt;KEY&gt;   e.g. IPAE_LOGGING_LEVEL=DEBUG, IPAE_PCSC_READER_INDEX=1
-           &lt;  command line: the shortcuts (--log-level, --reader-index, …) and --set section.key=value (repeatable)</pre>
+     &lt;  config.toml
+        (--config FILE, else $IPAE_CONFIG, else ./config.toml if it exists
+         in the working directory)
+        &lt;  environment variables IPAE_&lt;SECTION&gt;_&lt;KEY&gt;
+           (e.g. IPAE_LOGGING_LEVEL=DEBUG, IPAE_PCSC_READER_INDEX=1)
+           &lt;  command line: the shortcuts (--log-level, --reader-index, …)
+              and --set section.key=value (repeatable)</pre>
 <p>Eight sections exist: <code>[pcsc]</code>, <code>[proxy]</code>, <code>[tac]</code>, <code>[terminal]</code>, <code>[behavior]</code>, <code>[bip]</code>, <code>[logging]</code>, <code>[supervisor]</code>. Every key is validated: an unknown section or key stops the program with <code>erreur de configuration: cle inconnue: [proxy].xyz</code> (exit code 2), a missing file with <code>erreur de configuration: fichier de configuration introuvable: …</code>, an invalid hex string, port, TLS version or mode with an explicit message. Values given through the environment or <code>--set</code> are strings, converted to the type of the key (<code>true/false/1/0/yes/no/on/off</code> for booleans, comma-separated for lists, an empty string for "unset").</p>
 <p>Two values also come from outside the file: <code>proxy.corporate_proxy_url</code> falls back to <code>HTTPS_PROXY</code>, <code>https_proxy</code>, <code>HTTP_PROXY</code>, <code>http_proxy</code> when it is not set (section 4.6); the supervisor passes its own <code>--config</code> and every override to the two child processes as <code>--set</code> arguments, so the three processes always share one configuration.</p>
 
@@ -270,7 +286,7 @@ python -c "from ipae_terminal_proxy.config import load_config; c=load_config('co
 </div>
 <div class="step"><h3><span class="n">3</span>What to change</h3>
 <table class="narrow">
-  <tr><th>Key</th><th>Default</th><th>Change it when…</th></tr>
+  <thead><tr><th>Key</th><th>Default</th><th>Change it when…</th></tr></thead>
   <tr><td><code>pcsc.reader_index</code> / <code>reader_name</code></td><td>0 / unset</td><td>the reader you want is not the first of the list printed in section 2.2.</td></tr>
   <tr><td><code>proxy.eim_hosts</code></td><td>the three <code>*.tac.thalescloud.io</code> hosts</td><td>your card asks the DNS for another eIM name. Any name is answered anyway (with <code>dns_a_record</code>, 127.0.0.1) but a name outside this list is flagged <code>DNS dns_unknown_host</code> (WARNING).</td></tr>
   <tr><td><code>proxy.default_eim_host</code></td><td><code>eim-demo-lab.eu.tac.thalescloud.io</code></td><td>the card sends a ClientHello without SNI and no DNS query came first: this is the host the proxy connects to (<code>TLS sni_fallback</code>).</td></tr>
@@ -296,7 +312,7 @@ python -c "from ipae_terminal_proxy.config import load_config; c=load_config('co
              TLS plaintext (DEBUG), and the events TLS mitm_start,
              mitm_client_handshake, mitm_upstream_handshake</pre>
 <table class="narrow">
-  <tr><th>Key</th><th>Meaning</th></tr>
+  <thead><tr><th>Key</th><th>Meaning</th></tr></thead>
   <tr><td><code>tls_mode</code></td><td><code>"mitm"</code> (double termination, the HTTP is logged) or <code>"relay"</code> (the TLS bytes go through untouched; the log then has <code>TLS relay_start</code> and, at DEBUG, <code>TLS bridge</code> events with the ciphertext). <code>--tls-mode relay</code> on the command line.</td></tr>
   <tr><td><code>mitm_cert_mode</code></td><td><code>"ca"</code>: a local CA (<code>mitm_ca_cert_file</code> / <code>mitm_ca_key_file</code>, created when missing if <code>mitm_ca_autogenerate</code>) signs one leaf per SNI, cached in <code>mitm_cert_dir</code>; needs cryptography. <code>"static"</code>: the PEM files <code>mitm_cert_file</code> / <code>mitm_key_file</code> you provide; both are required and checked at start-up.</td></tr>
   <tr><td><code>{sni}</code> in <code>mitm_cert_file</code> / <code>mitm_key_file</code></td><td>Replaced by the host name of the ClientHello (sanitised to letters, digits, <code>-</code> and <code>.</code>), so one leaf per host without repeating the configuration: <code>"certs/{sni}.crt"</code>. At start-up the bench checks that at least one file matches the pattern.</td></tr>
@@ -313,16 +329,18 @@ python -c "from ipae_terminal_proxy.config import load_config; c=load_config('co
 <div class="step"><h3><span class="n">A</span>Mode <code>ca</code>: a local CA, installed in the card</h3>
 <pre><code># repo root, environment activated (needs cryptography: pip install -e ".[mitm]")
 ipae-terminal-proxy gen-ca --config config.toml</code></pre>
-<p class="expect">the command creates <code>certs/ipae-mitm-ca.crt</code> and <code>certs/ipae-mitm-ca.key</code> (the paths of <code>mitm_ca_cert_file</code> / <code>mitm_ca_key_file</code>) if they do not exist, logs <code>TLS ca_generated cert=certs/ipae-mitm-ca.crt key_type=ec fingerprint=…</code>, then prints <code>certificat CA : …</code>, <code>cle CA : …</code>, <code>empreinte : …</code> (the SHA-256 fingerprint) and, in French, the advice to install this certificate in the IPAe's trust store. Without cryptography it prints <code>erreur: le mode mitm_cert_mode="ca" requiert la bibliotheque cryptography …</code> and exits with 1.</p>
-<p>Running <code>gen-ca</code> is optional: with <code>mitm_ca_autogenerate = true</code> (default) the proxy creates the CA itself at the first TLS session. The command is useful to get the file <em>before</em> the first run, so that you can load it into the card. <strong>How to install a CA in the card's trust store depends on the card and its manufacturer's tooling; it is out of the scope of this guide.</strong> The generated leaves copy the profile of the official eIM certificates (subject <code>L / C / O / OU / CN</code> in that order, extensions SKI, AKI, EKU critical clientAuth+serverAuth, KU critical digitalSignature, one SAN, no basicConstraints, 2-year validity backdated 400 days); the README explains why every detail matters to an embedded TLS stack.</p>
+<p class="expect">the command creates <code>certs/ipae-mitm-ca.crt</code> and <code>certs/ipae-mitm-ca.key</code> (the paths of <code>mitm_ca_cert_file</code> / <code>mitm_ca_key_file</code>) if they do not exist, then prints <code>certificat CA : …</code>, <code>cle CA : …</code>, <code>empreinte : …</code> (the SHA-256 fingerprint) and, in French, the advice to install this certificate in the IPAe's trust store. It writes no log (<code>gen-ca</code> does not configure the logging). Without cryptography it prints <code>erreur: le mode mitm_cert_mode="ca" requiert la bibliotheque cryptography …</code> and exits with 1.</p>
+<p>Running <code>gen-ca</code> is optional: with <code>mitm_ca_autogenerate = true</code> (default) the proxy creates the CA itself at the first TLS session and logs <code>TLS ca_generated cert=certs/ipae-mitm-ca.crt key_type=ec fingerprint=…</code>. The command is useful to get the file <em>before</em> the first run, so that you can load it into the card. <strong>How to install a CA in the card's trust store depends on the card and its manufacturer's tooling; it is out of the scope of this guide.</strong> The generated leaves copy the profile of the official eIM certificates (subject <code>L / C / O / OU / CN</code> in that order, extensions SKI, AKI, EKU critical clientAuth+serverAuth, KU critical digitalSignature, one SAN, no basicConstraints, 2-year validity backdated 400 days); the README explains why every detail matters to an embedded TLS stack.</p>
 </div>
 
 <div class="step"><h3><span class="n">B</span>Mode <code>static</code>: a PEM the card already accepts</h3>
 <p>If you own a certificate and key the card trusts (for example a leaf signed by the CA the card is anchored on, or a lab PKI copied from the official one as the README describes), point the bench at them:</p>
 <pre><code># config.toml, section [proxy]
 mitm_cert_mode = "static"
-mitm_cert_file = "certs/{sni}.crt"     # one leaf per host: certs/eim-demo-lab.eu.tac.thalescloud.io.crt …
-mitm_key_file  = "certs/{sni}.key"     # (the file may also hold the chain to send with the leaf)</code></pre>
+# one leaf per host: certs/eim-demo-lab.eu.tac.thalescloud.io.crt, …
+# (the .crt file may also hold the chain to send with the leaf)
+mitm_cert_file = "certs/{sni}.crt"
+mitm_key_file  = "certs/{sni}.key"</code></pre>
 <p>Without <code>{sni}</code> the same file serves every host. At start-up the bench refuses a missing file (<code>[proxy].mitm_cert_file introuvable: …</code>) or a pattern matching nothing (<code>aucun fichier ne correspond a …</code>); at connection time a file unreadable for that SNI gives <code>TLS mitm_cert_error … chargement du certificat statique impossible (…)</code>. This is the mode the sample generator uses (a self-signed leaf for <code>localhost</code>).</p>
 </div>
 
@@ -335,7 +353,7 @@ tls_mode = "relay"</code></pre>
 </div>
 
 <h3>4.5 The eIM side: mitm_upstream_ca_file</h3>
-<p>In mode <code>mitm</code> the proxy is a TLS client of the eIM and verifies its certificate (<code>mitm_verify_upstream = true</code>) with Python's default context, that is the system store. The README explains that the Thales eIM certificates are issued by a private CA (<em>Thales DIS MCS TAC ECDSA CA</em>) absent from the system stores and without AIA, so the verification fails with <code>TLS mitm_upstream_handshake result=failure error="[SSL: CERTIFICATE_VERIFY_FAILED] …" hint="certificat de l'eIM refuse par le proxy ; renseignez mitm_upstream_ca_file ou mettez mitm_verify_upstream = false pour un banc de test"</code>. Put the PEM of that CA (or the pinned server certificates themselves — the README mentions an <code>eim-upstream.pem</code> with the three leaves) in a file and name it:</p>
+<p>In mode <code>mitm</code> the proxy is a TLS client of the eIM and verifies its certificate (<code>mitm_verify_upstream = true</code>) with Python's default context, that is the system store. The README explains that the Thales eIM certificates are issued by a private CA (<em>Thales DIS MCS TAC ECDSA CA</em>) absent from the system stores and without AIA, so the verification fails with <code>TLS mitm_upstream_handshake hint="certificat de l'eIM refuse par le proxy ; renseignez mitm_upstream_ca_file ou mettez mitm_verify_upstream = false pour un banc de test" result=failure error="[SSL: CERTIFICATE_VERIFY_FAILED] …"</code>. Put the PEM of that CA (or the pinned server certificates themselves — the README mentions an <code>eim-upstream.pem</code> with the three leaves) in a file and name it:</p>
 <pre><code># config.toml, section [proxy]
 mitm_upstream_ca_file = "certs/Thales-DIS-MCS-TAC-ECDSA-CA.pem"</code></pre>
 <p>When this key is set the proxy also enables <code>VERIFY_X509_PARTIAL_CHAIN</code>: any certificate of the file, an intermediate CA or a leaf, is a valid anchor. Where to obtain the Thales CA is not in the repository (the README says it is the CA the card itself uses to trust the eIM). For a bench with no access to it, <code>mitm_verify_upstream = false</code> disables the check (and the host-name check) on the upstream branch only.</p>
@@ -357,7 +375,7 @@ export IPAE_LOGGING_LEVEL=DEBUG
 export IPAE_TAC_INTERVAL_SECONDS=60</code></pre>
 
 <!-- ======================================================================= -->
-<h2 id="s5" class="pagebreak">5. Run the bench</h2>
+<h2 id="s5">5. Run the bench</h2>
 
 <h3>5.1 The supervisor</h3>
 <div class="step"><h3><span class="n">1</span>Start both processes with one command</h3>
@@ -376,7 +394,7 @@ ipae-terminal-proxy modem --config config.toml --log-level DEBUG</code></pre>
 
 <h3>5.3 What the console shows at start</h3>
 <p>Every line has the form <code>&lt;timestamp&gt; &lt;LEVEL&gt; &lt;COMPONENT&gt; event=&lt;name&gt; key=value …</code> (values with spaces are quoted). The first events, with the default configuration and a real card:</p>
-<pre><code># supervisor (only with "run")
+<pre class="long"><code># supervisor (only with "run")
 2026-09-23T10:15:00.001+02:00 INFO  LOG    event=configured session_id=3f1a9c02 process=supervisor log_level=DEBUG run_dir=logs/supervisor_20260923_101500_4120 jsonl=true
 2026-09-23T10:15:00.002+02:00 INFO  SUP    event=spawn session_id=3f1a9c02 role=proxy pid=4121
 
@@ -417,7 +435,7 @@ ipae-terminal-proxy modem --config config.toml --log-level DEBUG</code></pre>
 
 <h3>5.4 The periodic TAC trigger and a GetEIMPackage round</h3>
 <p>Every <code>tac.interval_seconds</code> the modem opens a logical channel, selects the TACv3 applet (<code>tac.v3_aid_hex</code>), sends the trigger APDU (<code>tac.get_eim_package_data_hex</code> = <code>40 01 01</code>), closes the channel and polls STATUS. The card then drives the network round with proactive commands. The lines below are those of the sample run (<code>samples/modem.log</code> and <code>samples/proxy.log</code>, section 5.7), where the eIM is a simulator on <code>localhost</code>; with a real card the SNI, the target and <code>peer_cn</code> are the eIM's name.</p>
-<pre><code># modem — the trigger (TAC), then the card opens a UDP channel for a DNS query
+<pre class="long"><code># modem — the trigger (TAC), then the card opens a UDP channel for a DNS query
 INFO  TAC    event=trigger_start operation=GetEIMPackage trigger=periodic
 INFO  TAC    event=logical_channel_open channel=1 sw=9000
 INFO  TAC    event=application_selected channel=1 aid=A00000084455F1279166010101 sw=9000
@@ -472,7 +490,7 @@ INFO  BIP    event=close channel=1 result=success
 INFO  TLS    event=mitm_socket_closed direction=IPAe_TO_EIM</code></pre>
 <p>At DEBUG the console also shows every <code>APDU tx</code>/<code>rx</code>, every <code>BIP send</code> / <code>receive</code> / <code>receive_data</code> with the bytes, the <code>TLS plaintext</code> chunks, the <code>HTTP headers</code> (all header lines joined with <code> | </code>) and <code>HTTP body</code> events (hex for <code>application/x-asn1</code>, text for JSON or text bodies). That is what ipaeXplorer decodes.</p>
 <div class="callout ok"><div class="t">A successful round, in five events</div><code>TAC trigger_complete result=success</code> → <code>BIP open … result=success</code> → <code>TLS mitm_client_handshake result=success</code> → <code>TLS mitm_upstream_handshake result=success</code> → <code>HTTP request … path=/gsma/rsp2/esipa/getEimPackage</code> followed by <code>HTTP response … status=200</code>. The body of the 200 in the sample is <code>BF4F03020101</code>: a <em>GetEimPackageResponse</em> saying <em>eimPackageError: noEimPackageAvailable</em>, the normal answer when the eIM has nothing for the card.</div>
-<p>When a trigger falls while a BIP channel is still open (the card keeps the TLS session for a while), the modem postpones it: <code>TAC trigger_deferred reason="canal BIP actif: [1]" retry_s=5 result=deferred</code>, and tries again after <code>tac.busy_retry_seconds</code>. A trigger the card refuses (a status word other than 90xx/91xx on SELECT or on the trigger APDU) is <code>TAC trigger_complete … result=failure error="SELECT TACv3.x refuse, SW=6A82" next_retry_s=105</code> (ERROR) and the next attempt waits a full interval.</p>
+<p>When a trigger falls while a BIP channel is still open (the card keeps the TLS session for a while), the modem postpones it: <code>TAC trigger_deferred reason="canal BIP actif: [1]" retry_s=5 result=deferred</code>, and tries again after <code>tac.busy_retry_seconds</code>. A trigger the card refuses (a status word other than 90xx/91xx on SELECT or on the trigger APDU) is <code>TAC trigger_complete … next_retry_s=105 result=failure error="SELECT TACv3.x refuse, SW=6A82"</code> (ERROR) and the next attempt waits a full interval.</p>
 
 <h3>5.5 Stopping</h3>
 <p><kbd>Ctrl</kbd>+<kbd>C</kbd> in the console. Each process handles SIGINT, SIGTERM and, on Windows, SIGBREAK (<kbd>Ctrl</kbd>+<kbd>Break</kbd>): the modem closes its BIP channels, releases the PC/SC connection and logs <code>CAT shutdown result=success</code>; the proxy closes its listening socket and logs <code>PROXY closed</code>; the log files are flushed and closed. The supervisor logs <code>SUP shutdown_children</code>, asks both children to stop (<code>terminate()</code>, that is SIGTERM, on Linux; <code>CTRL_BREAK_EVENT</code> on Windows, where the children are started in their own process group), waits <code>supervisor.shutdown_grace_s</code> (10 s) and kills what is left (<code>SUP force_kill role=…</code>).</p>
@@ -482,24 +500,25 @@ INFO  TLS    event=mitm_socket_closed direction=IPAe_TO_EIM</code></pre>
 
 <h3>5.7 No card at hand?</h3>
 <div class="callout tip"><div class="t">Produce a realistic run without a card, a reader or the Internet</div>
-<pre><code># ipae-xplorer/ — the bench package must be importable (pip install -e .. ; pyscard is not needed)
+<pre><code># ipae-xplorer/ — the bench package must be importable
+# (pip install -e .. ; pyscard is not needed)
 python tools/simulate_run.py</code></pre>
 <p>The script (about 40 s) runs the real proxy as a subprocess in mode mitm (a static self-signed ECDSA leaf for <code>localhost</code>, TLS 1.2, cipher ECDHE-ECDSA-AES128-GCM-SHA256) against a tiny HTTPS eIM simulator, and the real <code>ModemTerminal</code> loop driven by a simulated card — a small state machine that answers APDUs and plays a scripted scenario: init sequence, SET UP EVENT LIST, POLL INTERVAL 3 s, SET UP MENU (auto-selected), PROVIDE LOCAL INFORMATION, two timers, then on the first TAC trigger a DNS query, a real TLS 1.2 session carrying <code>POST getEimPackage</code> (answered 200, <em>noEimPackageAvailable</em>) and <code>POST handleNotification</code> (answered 204), a deferred second trigger, close_notify and CLOSE CHANNEL; then a second trip with an unknown DNS name, a ClientHello without SNI and a certificate the card refuses (<em>bad_certificate</em> alert); a card removal and reinsertion (new session id); a second life whose TAC applet is "not found" (SELECT → 6A82); a clean shutdown. It writes the DEBUG run into <code>samples/</code> and the same scenario at INFO into <code>samples/info-level/</code>, prints a table of counts and exits with 1 when an expected event is missing. Options: <code>--levels debug</code> (one run), <code>--keep-raw</code> (keeps <code>samples/raw/</code>: certificates, config file, the bench's own run folders), <code>--cert-tool openssl</code> (instead of the cryptography library), <code>--samples-dir &lt;folder&gt;</code>. <code>samples/README.md</code> lists the scenario second by second and what is real versus simulated.</p>
 </div>
 
 <h3>5.8 When it does not happen</h3>
-<table class="narrow">
-  <tr><th>You see</th><th>Cause and what to do</th></tr>
+<table class="sym">
+  <thead><tr><th>You see</th><th>Cause and what to do</th></tr></thead>
   <tr><td><code>WARNING PCSC event=connect_retry … backoff_s=1.0 result=failure error="aucun lecteur PC/SC detecte"</code>, repeated with backoff 1, 2, 4 … 30 s</td><td>pyscard sees no reader. Plug it in, check the PC/SC service (Linux: <code>pcscd</code>), run the one-liner of section 2.2. The modem keeps retrying (<code>pcsc.reconnect_backoff_*</code>) until a reader answers or you stop it; the proxy is not affected.</td></tr>
   <tr><td><code>connect_retry … error="pyscard indisponible (module smartcard non installe)"</code></td><td>pyscard is missing in this interpreter: <code>pip install pyscard</code> (section 2.2), then restart the modem.</td></tr>
   <tr><td><code>connect_retry … error="reader_index 1 hors limites"</code> or <code>error="lecteur 'xyz' introuvable"</code></td><td>Wrong <code>pcsc.reader_index</code> / <code>reader_name</code>: pick one from the list of section 2.2.</td></tr>
   <tr><td><code>connect_retry … error="Unable to connect with protocol: T0 or T1. Card is unpowered."</code> (a pyscard message; the exact text depends on the driver)</td><td>The reader is there but no card answers: insert the card, check the contacts. The modem retries.</td></tr>
   <tr><td><code>WARNING CAT event=card_lost … error="Failed to transmit with protocol T0. Card was removed."</code> then <code>PCSC disconnect</code>, <code>CAT recovering</code></td><td>The card was pulled during a run. Reinsert it: the modem reconnects (<code>PCSC connect</code>), renews the session id and starts again from TERMINAL PROFILE.</td></tr>
   <tr><td>The proxy exits at once with a Python traceback ending in <code>OSError: [Errno 98] Address already in use</code> (Linux; the Windows text is different and was not checked here); under the supervisor, <code>SUP child_exit role=proxy code=1</code> repeated then <code>give_up</code></td><td>Something already listens on <code>127.0.0.1:8443</code> — another proxy still running, or another program. Stop it, or change <code>proxy.local_port</code> (both processes read it from the same configuration).</td></tr>
-  <tr><td><code>ERROR BIP event=open destination=127.0.0.1:8443 error="[Errno 111] Connection refused" result=failure</code> (Linux text) and <code>terminal_response … result=21</code></td><td>The modem cannot reach the proxy: it is not started, or listens on another host/port. Start the proxy first (the supervisor does), check <code>proxy.local_host</code> / <code>local_port</code>. The card receives "network currently unable" (result 0x21) and usually retries at its next trigger.</td></tr>
-  <tr><td><code>ERROR TLS event=mitm_client_handshake … result=failure error="…" hint="l'IPAe a probablement refuse le certificat du proxy ; …"</code>, on the modem side <code>BIP tls_alert_sent</code></td><td>The card refused the certificate of TLS #1. Section 4.4: install the CA (<code>gen-ca</code>), use <code>static</code> with a certificate it accepts, or fall back to <code>--tls-mode relay</code>. The alert the card sent is in the modem log (<code>15 03 03 00 02 02 2A</code> = fatal bad_certificate in the sample).</td></tr>
+  <tr><td><code>ERROR BIP event=open destination=127.0.0.1:8443 result=failure error="[Errno 111] Connection refused"</code> (Linux text) and <code>terminal_response … result=21</code></td><td>The modem cannot reach the proxy: it is not started, or listens on another host/port. Start the proxy first (the supervisor does), check <code>proxy.local_host</code> / <code>local_port</code>. The card receives "network currently unable" (result 0x21) and usually retries at its next trigger.</td></tr>
+  <tr><td><code>ERROR TLS event=mitm_client_handshake … hint="l'IPAe a probablement refuse le certificat du proxy ; …" result=failure error="[SSL: SSLV3_ALERT_BAD_CERTIFICATE] …"</code>, on the modem side <code>BIP tls_alert_sent</code></td><td>The card refused the certificate of TLS #1. Section 4.4: install the CA (<code>gen-ca</code>), use <code>static</code> with a certificate it accepts, or fall back to <code>--tls-mode relay</code>. The alert the card sent is in the modem log (<code>15 03 03 00 02 02 2A</code> = fatal bad_certificate in the sample).</td></tr>
   <tr><td><code>ERROR TLS event=mitm_cert_error error="le mode mitm_cert_mode=\"ca\" requiert la bibliotheque cryptography …"</code></td><td>Mode <code>ca</code> without cryptography: <code>pip install -e ".[mitm]"</code>, or switch to <code>static</code>.</td></tr>
-  <tr><td><code>ERROR TLS event=mitm_upstream_handshake … error="[SSL: CERTIFICATE_VERIFY_FAILED] …" hint="certificat de l'eIM refuse par le proxy ; …"</code></td><td>The eIM certificate is not trusted by the proxy: <code>mitm_upstream_ca_file</code> (section 4.5), or <code>mitm_verify_upstream = false</code> on a bench.</td></tr>
+  <tr><td><code>ERROR TLS event=mitm_upstream_handshake … hint="certificat de l'eIM refuse par le proxy ; …" result=failure error="[SSL: CERTIFICATE_VERIFY_FAILED] …"</code></td><td>The eIM certificate is not trusted by the proxy: <code>mitm_upstream_ca_file</code> (section 4.5), or <code>mitm_verify_upstream = false</code> on a bench.</td></tr>
   <tr><td><code>mitm_upstream_handshake … error="Proxy CONNECT refuse"</code>, or a connect error / timeout after <code>PROXY connect … mode=http_connect proxy=…</code></td><td>The corporate proxy refused the tunnel (credentials, allowed ports) or is not reachable: check the URL (section 4.6). If <code>PROXY corporate_proxy url=…</code> shows a proxy you did not configure, a <code>HTTPS_PROXY</code>-style variable is set in the shell.</td></tr>
   <tr><td><code>mitm_upstream_handshake … error="[Errno -2] Name or service not known"</code> (or a similar resolver error), <code>mode=direct</code></td><td>The proxy resolves the eIM name with the system resolver: the PC has no DNS for it, or no Internet. Check with <code>nslookup eim-demo-lab.eu.tac.thalescloud.io</code>; with a corporate proxy the name is resolved by the proxy instead.</td></tr>
   <tr><td><code>WARNING DNS event=dns_unknown_host name=…</code></td><td>The card asked for a name that is not in <code>proxy.eim_hosts</code>. It is answered anyway (127.0.0.1) and the TLS session that follows targets that name; add it to <code>eim_hosts</code> to silence the warning.</td></tr>
@@ -533,17 +552,18 @@ python tools/simulate_run.py</code></pre>
 
 <h3>6.3 The fields of a line</h3>
 <p>A real line of <code>samples/modem.jsonl</code> (an APDU answer), annotated:</p>
-<pre class="annot"><code>{"timestamp":"2026-09-23T01:02:32.478+00:00",   when — ISO 8601 with the local UTC offset, milliseconds
- "level":"DEBUG",                                DEBUG / INFO / WARNING / ERROR
- "component":"APDU",                             PCSC, APDU, CAT, BIP, TAC (modem) · PROXY, DNS, TLS, HTTP (proxy) · SUP, LOG
- "event":"rx",                                   the event name
- "session_id":"8ae0185e",                        renewed by the modem at every card connection; one per proxy run
- "seq":3,                                        APDU counter of the session (tx and rx of one APDU share it)
- "sw":"910F",                                    a free field of this event: the status word
- "bytes":31,"proto":"apdu",                      a payload: its length and protocol, always present
- "hex":"621D8202782183023F00A5038001718A01058B032F0601C606900100830101",   the bytes — DEBUG only (at INFO: "sha":"…")
- "duration_ms":0.005,                            the common trailing fields: duration,
- "result":"success"}                             result ("success" / "failure" / "deferred"), error (a text)</code></pre>
+<pre class="annot"><code>{"timestamp":"2026-09-23T01:02:32.478+00:00",  ← ISO 8601, local UTC offset, ms
+ "level":"DEBUG",                    ← DEBUG / INFO / WARNING / ERROR
+ "component":"APDU",                 ← PCSC APDU CAT BIP TAC · PROXY DNS TLS HTTP · SUP LOG
+ "event":"rx",                       ← the event name
+ "session_id":"8ae0185e",            ← renewed by the modem at every card connection
+ "seq":3,                            ← APDU counter of the session (tx and rx share it)
+ "sw":"910F",                        ← a free field of this event: the status word
+ "bytes":31,"proto":"apdu",          ← a payload: length and protocol, always present
+ "hex":"621D8202782183023F00A5038001718A01058B032F0601C606900100830101",
+                                     ← the bytes: DEBUG only (at INFO: "sha":"…")
+ "duration_ms":0.005,                ← the common trailing fields: duration,
+ "result":"success"}                 ← result (success / failure / deferred), error</code></pre>
 <p>The same event in <code>modem.log</code>: <code>2026-09-23T01:02:32.478+00:00 DEBUG APDU   event=rx session_id=8ae0185e seq=3 sw=910F bytes=31 proto=apdu hex=621D… duration_ms=0.005 result=success</code>. Fields are written in a stable order: <code>event</code>, <code>session_id</code>, <code>seq</code>, <code>channel</code>, then the free fields of the event, then <code>duration_ms</code>, <code>result</code>, <code>error</code>. A <code>channel</code> field is the BIP channel number (1..7). A value that contains a space, a quote or <code>=</code> is JSON-quoted in the <code>.log</code>; a list is written as Python prints it (<code>events=['09', '0A']</code>).</p>
 
 <h3>6.4 A quick look with analyse.py</h3>
@@ -593,14 +613,14 @@ Get-ChildItem logs -Recurse -Filter modem*.jsonl |
 <!-- ======================================================================= -->
 <h2 id="s7" class="pagebreak">7. Install and start ipaeXplorer</h2>
 
-<div class="step"><h3><span class="n">1</span>Install the dependencies and start the development server</h3>
+<div class="step"><h3><span class="n">7.1</span>Install the dependencies and start the development server</h3>
 <pre><code># ipae-xplorer/
 npm install
 npm run dev</code></pre>
 <p class="expect">Vite prints its URL, <code>http://localhost:5173</code> by default. Open it in Chrome or Edge. <code>npm run typecheck</code> (<code>tsc --noEmit</code>) and <code>npm run lint</code> (eslint) must stay clean; <code>npm run check:samples</code> parses and analyses the sample logs and ends with <code>94 check(s) passed</code>.</p>
 </div>
 
-<div class="step"><h3><span class="n">2</span>Or build it once and serve the build</h3>
+<div class="step"><h3><span class="n">7.2</span>Or build it once and serve the build</h3>
 <pre><code># ipae-xplorer/
 npm run build
 npm run preview</code></pre>
@@ -619,8 +639,8 @@ npm run preview</code></pre>
 
 <h3>8.1 Load log file(s)…</h3>
 <div class="step"><h3><span class="n">1</span>Pick the two files of one run</h3>
-<p>Click <em>Load log file(s)…</em>. In Chrome/Edge the system file picker opens (through <code>showOpenFilePicker</code>, filter "ipae-terminal-proxy logs (modem.jsonl, proxy.jsonl, or the key=value .log)": <code>.jsonl</code>, <code>.log</code>, <code>.txt</code>) with multiple selection. Select <code>modem.jsonl</code> from the <code>modem_*</code> folder and <code>proxy.jsonl</code> from the <code>proxy_*</code> folder of the same run (with the modifier key of your OS to select two files in different folders, or load them in two rounds — every load replaces the previous one, so select both at once). The button reads <em>Reading…</em> while the files are read.</p>
-<p class="expect">the <em>Loaded files</em> card lists the two files and the <em>Log events</em> tab fills (figure of section 1.1). To try it now, load <code>ipae-xplorer/samples/modem.jsonl</code> and <code>samples/proxy.jsonl</code>.</p>
+<p>Click <em>Load log file(s)…</em>. In Chrome/Edge the system file picker opens (through <code>showOpenFilePicker</code>, filter "ipae-terminal-proxy logs (modem.jsonl, proxy.jsonl, or the key=value .log)": <code>.jsonl</code>, <code>.log</code>, <code>.txt</code>) with multiple selection. A file picker selects files in one folder only, and every load replaces the previous one: the <code>modem.jsonl</code> of the <code>modem_*</code> folder and the <code>proxy.jsonl</code> of the <code>proxy_*</code> folder of a bench run cannot be picked together this way. For a bench run, use <em>Load logs folder…</em> (section 8.2) on <code>logs/</code>, or copy the two files side by side into one folder first and select both. The button reads <em>Reading…</em> while the files are read.</p>
+<p class="expect">the <em>Loaded files</em> card lists the two files and the <em>Log events</em> tab fills (figure of section 1.1). To try it now, select <code>modem.jsonl</code> and <code>proxy.jsonl</code> together in <code>ipae-xplorer/samples/</code>: they sit in the same folder.</p>
 </div>
 <p>Which process a file belongs to is taken from its name (<code>modem…</code>, <code>proxy…</code>, <code>supervisor…</code>), else from the <code>LOG configured</code> line, else from the components used. When two files of the same process are given (a <code>.log</code> and its <code>.jsonl</code>, or two runs), the one with the most events stands for the process, the <code>.jsonl</code> first.</p>
 
@@ -637,14 +657,14 @@ npm run preview</code></pre>
   <figcaption>Right panel: the <em>Loaded files</em> card. One line per file with its process badge (<em>MODEM</em>, <em>PROXY</em>), its name (hover for the run folder), then "JSON lines · DEBUG · 541 event(s) · 01:02:32.477 → 01:02:49.979" — the format (<em>JSON lines</em> or <em>key=value</em>), the level of the run, the event count and the time span. Under the separator, the total: "581 event(s) · modem + proxy".</figcaption>
 </figure>
 <p>Three warnings can appear in the card:</p>
-<table class="legend">
+<table class="legend wide">
   <tr><td>no payload bytes (INFO level)</td><td>The file has no <code>hex</code> field: the bench ran at INFO. Every tab still works on the semantic events, but the APDU exchanges, the OPEN CHANNEL TLVs, the TLS handshake outcome, the decrypted bodies and every frame export need DEBUG. Each tab repeats its own version of the message ("run the bench with --log-level DEBUG …").</td></tr>
   <tr><td>No event read — not a log written by ipae-terminal-proxy? / No event recognized — expected the modem.jsonl / proxy.jsonl (or .log) files written by ipae-terminal-proxy</td><td>The file is not in either format (or is empty). "<em>n</em> unreadable line(s)" flags a file with some broken lines (hover for the first five reasons).</td></tr>
   <tr><td>No proxy log: the Proxy and HTTP tabs stay empty. / No modem log: the IPAe, APDU and Session tabs stay empty.</td><td>Only one side was loaded. The Timeline tab says the same in its own words and offers to load the other file of the same run; it also warns when the two files do not overlap in time ("they may come from different runs").</td></tr>
 </table>
 
 <!-- ======================================================================= -->
-<h2 id="s9" class="pagebreak">9. Read each tab</h2>
+<h2 id="s9">9. Read each tab</h2>
 <p>The first five tabs are ipaeXplorer's own; the last four come from comXplorer (card-trace) and work on the APDUs extracted from the modem log. Three of the tabs share one presentation: a row of <strong>boxes</strong> with the figures of the run, a row of <strong>kind chips</strong> that toggle each kind of event, a text <strong>filter</strong>, and a <strong>compact list</strong> — one line per event with a kind badge, the main information, Begin, End, Duration and a <strong>result pill</strong> (green ok, amber warning, red error, grey neutral) plus optional <strong>flag pills</strong>. Clicking a line unfolds a <strong>card</strong>: facts as chips, tables, and the raw <em>Log lines</em> the event was built from.</p>
 
 <!-- ------------------------------------------------------------------ -->
@@ -679,8 +699,8 @@ npm run preview</code></pre>
   <tr><td>BIP DATA</td><td>The SEND DATA / RECEIVE DATA / GET CHANNEL STATUS commands and the Data Available envelopes; hidden by default because a TLS session makes dozens of them.</td></tr>
   <tr><td>PROACTIVE</td><td>Every other proactive command with its terminal response: the command name, a qualifier text, facts ("events Data available, Channel status", "poll interval 3 s", "information Location information", the DISPLAY TEXT text). Result: the general result byte in words — <em>Command performed successfully</em> (00), <em>Command performed with modification</em> (07), <em>ME currently unable</em>, <em>Beyond terminal capability</em>…; <em>No response</em> when none was logged.</td></tr>
   <tr><td>MENU</td><td>SET UP MENU: title, "01: Get Eim Package, 02: IPAe status", <em>auto-selection 01</em> (amber, armed) or <em>selected 01</em> (green, envelope sent).</td></tr>
-  <tr><td>TIMER</td><td>"timer 1 · 1 s · expired", "timer 2 · 300 s · deactivated", a value read ("289.9 s left"). Result <em>Expired</em>, <em>Deactivated</em>, <em>running</em> (amber, still running at the end), <em>refused</em>.</td></tr>
-  <tr><td>TAC</td><td>"periodic trigger · GetEIMPackage · AID A00000084455F1279166010101 · n proactive command(s) after" (the commands the card sent right after the trigger). Result <em>Sent</em> (green), <em>Failed</em> (red, with the error), <em>Deferred</em> (amber, "deferred: canal BIP actif: [1] — retry in 2 s").</td></tr>
+  <tr><td>TIMER</td><td>"timer 1 · 1 s · expired", "timer 2 · 300 s · deactivated", a value read ("289.9 s left"). Result <em>Expired</em> (green), <em>Deactivated</em> (grey), <em>Still running</em> (amber, still running at the end of the log), or the refusal in red.</td></tr>
+  <tr><td>TAC</td><td>"periodic trigger · GetEIMPackage · AID A00000084455F1279166010101 · n proactive command(s) after" (the commands the card sent right after the trigger). Result <em>Sent</em> (grey), <em>Failed</em> (red, with the error), <em>Deferred</em> (amber, "deferred: canal BIP actif: [1] — retry in 2 s").</td></tr>
   <tr><td>ENVELOPE</td><td>Menu Selection ("item 01 · SW 912D"), Timer Expiration ("timer 1 · SW 910B"), Location Status; the status word of the card's answer.</td></tr>
   <tr><td>WARNING</td><td>Every WARNING / ERROR line not consumed above: component · event · error.</td></tr>
   <tr><td>SHUTDOWN</td><td>"The modem stopped".</td></tr>
@@ -688,7 +708,6 @@ npm run preview</code></pre>
 <figure>
   <img src="screenshots/modem-unfolded.png" alt="A card session unfolded in the IPAe tab">
   <figcaption>The first line unfolded: the <em>Card session</em> card with its <em>Card lost</em> pill and the chips <em>Reader</em>, <em>Session</em>, <em>APDUs 136</em>, <em>Card lost</em> ("Failed to transmit with protocol T0. Card was removed."), <em>Ended by card lost</em>, <em>Begin</em>, <em>End</em>, <em>Duration 12.085 s</em>; under it the <em>Log lines</em> table (time, level, component, event, fields) of the five raw events it was built from. A channel card adds the OPEN CHANNEL TLVs byte by byte and the TLS handshake outcome, read from the APDU bytes.</figcaption>
-</table>
 </figure>
 <h4>Reading the sample run</h4>
 <p>Read the list top to bottom. <strong>CARD</strong> 01:02:32.477: the simulated reader connects; the session ends 12 s later with <em>Card lost</em>. <strong>INIT</strong> SW 910F: TERMINAL PROFILE answered with a pending proactive command. <strong>PROACTIVE</strong> SET UP EVENT LIST (Data available, Channel status), POLL INTERVAL 3 s, <strong>MENU</strong> "IPAe" with its two items and the auto-selection, two PROVIDE LOCAL INFORMATION (location, IMEI), <strong>TIMER</strong> 1 (1 s) and 2 (300 s), <strong>ENVELOPE</strong> Menu Selection, <strong>PROACTIVE</strong> DISPLAY TEXT "IPAe: Get Eim Package requested". At 01:02:33 timer 1 expires (<strong>ENVELOPE</strong> Timer Expiration, then two more PROVIDE LOCAL INFORMATION: date/time and access technology). At 01:02:36 the first <strong>TAC</strong> trigger (<em>Sent</em>), then two <strong>CHANNEL</strong> lines: the UDP channel of the DNS query (1 send, 1 receive, closed at once) and the TCP channel of the TLS session (many sends and receives, 5 s long, <em>Closed</em> with the <em>TLS alert</em> flag: the card sent close_notify). At 01:02:40 a <strong>TAC</strong> <em>Deferred</em> line ("canal BIP actif: [1]"); at 01:02:42 the second trigger and its two channels — the TCP one is short and again flagged <em>TLS alert</em>: this time the alert is a fatal bad_certificate. Then <strong>TIMER</strong> 2 is read and deactivated, and at 01:02:44 the <strong>WARNING</strong> lines of the removal (<code>card_lost</code>, <code>recovering</code>, <code>connect_retry</code>) precede the second <strong>CARD</strong> session, its INIT, its menu, and the third <strong>TAC</strong> trigger, <em>Failed</em> with "SELECT TACv3.x refuse, SW=6A82". <strong>SHUTDOWN</strong> closes the list.</p>
@@ -703,8 +722,8 @@ npm run preview</code></pre>
   <tr><td>LISTEN</td><td>The proxy server: "127.0.0.1:8443 · default eIM localhost · direct · MITM · 1 DNS route(s)". Result <em>Listening</em> then <em>Closed</em> at the end of the log.</td></tr>
   <tr><td>CONNECTION</td><td>One accepted TCP connection: the client address, "carried DNS / TLS / unknown payload / nothing", the end reason (closed, reset, error). Hidden by default.</td></tr>
   <tr><td>DNS</td><td>"localhost · A · → 127.0.0.1". Result <em>→ answer</em> (green), <em>unknown host</em> (amber, with the flag; the name is not in <code>eim_hosts</code>), <em>unhandled type</em>, <em>no response</em>.</td></tr>
-  <tr><td>TLS</td><td>The mode pill (<em>MITM</em> blue / <em>RELAY</em> teal), "SNI localhost" (or the servers.ini name, e.g. <em>eIM Thales Demo Lab</em>, and <em>(fallback)</em> when the SNI was missing), "IPAe TLS 1.2 · ECDHE-ECDSA-AES128-GCM-SHA256 · 6.5 ms" (the handshake with the card), "· eIM &lt;peer CN&gt; · 4 ms" (the upstream handshake), "· 2 HTTP · ↑ x B ↓ y B". Result: the version and cipher (green) when both handshakes succeeded, <em>Handshake failed</em> (red; hover for the bench's hint), <em>Cert error</em>, <em>Relayed</em> (mode relay), <em>Idle timeout</em>. Flag <em>SNI fallback</em>.</td></tr>
-  <tr><td>HTTP</td><td>"POST /gsma/rsp2/esipa/<strong>getEimPackage</strong> → 200 OK · 63 B → 6 B · GetEimPackageRequest → GetEimPackageResponse (eimPackageError: noEimPackageAvailable)". Result <em>HTTP 200</em> / <em>HTTP 204</em> (green), 4xx/5xx (red), <em>no response</em> (amber). Flags: <em>no package</em> (grey: the normal empty answer), <em>ESipa error</em> (red: another error alternative), <em>ASN.1</em> (amber: the body did not fully match the schema), <em>truncated</em>, <em>closed by peer</em>.</td></tr>
+  <tr><td>TLS</td><td>The mode pill (<em>MITM</em> blue / <em>RELAY</em> teal), "SNI localhost" (a host named in servers.ini shows its name, e.g. <em>eIM Thales Demo Lab</em>; when the ClientHello carried no usable SNI, the line says so in amber and names the target the proxy connected to instead), "IPAe TLS 1.2 · ECDHE-ECDSA-AES128-GCM-SHA256 · 6.5 ms" (the handshake with the card), "· eIM &lt;peer CN&gt; · 4 ms" (the upstream handshake), "· 2 HTTP · ↑ x B ↓ y B". Result: the version and cipher (green) when both handshakes succeeded, <em>Handshake failed</em> (red; hover for the bench's hint), <em>Cert error</em>, <em>Relayed</em> (mode relay), <em>Idle timeout</em>. Flag <em>SNI fallback</em>.</td></tr>
+  <tr><td>HTTP</td><td>"POST /gsma/rsp2/esipa/<strong>getEimPackage</strong> → 200 OK", the sizes of the request and of the response, then the decoded names: "GetEimPackageRequest → GetEimPackageResponse (eimPackageError: noEimPackageAvailable)". Result <em>HTTP 200</em> / <em>HTTP 204</em> (green), 4xx/5xx (red), <em>no response</em> (amber). Flags: <em>no package</em> (grey: the normal empty answer), <em>ESipa error</em> (red: another error alternative), <em>ASN.1</em> (amber: the body did not fully match the schema), <em>truncated</em>, <em>closed by peer</em>.</td></tr>
   <tr><td>WARNING</td><td>The WARNING / ERROR lines not consumed above.</td></tr>
 </table>
 <figure>
@@ -712,7 +731,7 @@ npm run preview</code></pre>
   <figcaption>The <em>Proxy server</em> card: <em>Listening on 127.0.0.1:8443</em>, <em>Default eIM host</em>, <em>Corporate proxy none (direct)</em>, <em>TLS mode mitm</em>, <em>Certificate mode static</em>, <em>Log level</em>, <em>Run folder</em>, <em>Started</em>, <em>Closed</em>, <em>Up for 18.115 s</em>; the table of eIM hosts with their A and AAAA answers (the <code>dns_route</code> lines); the five log lines. A TLS card shows the SNI, target, both handshakes (version, cipher, duration, error and hint on failure), the bytes, the end reason and the list of its HTTP exchanges; an HTTP card is the one of the next tab.</figcaption>
 </figure>
 <h4>Reading the sample run</h4>
-<p><strong>LISTEN</strong> at 01:02:32.442, mode mitm with a static certificate, no corporate proxy. <strong>DNS</strong> 01:02:36.502: <code>localhost</code> A → 127.0.0.1 (the card resolves the eIM through the proxy, which always answers with itself). <strong>TLS</strong> 01:02:36.507: MITM, SNI localhost, both handshakes in TLS 1.2 with the C02B cipher, 2 HTTP exchanges, 5 s long, closed by the IPAe (<code>mitm_socket_closed direction=IPAe_TO_EIM</code>). <strong>HTTP</strong> 01:02:36.719: getEimPackage → 200 OK with the <em>no package</em> flag; <strong>HTTP</strong> 01:02:36.924: handleNotification → 204 No Content. <strong>DNS</strong> 01:02:42.546: <code>eim-demo-lab.eu.tac.thalescloud.io</code> flagged <em>unknown host</em> (the simulator's proxy only knows <code>localhost</code>). <strong>TLS</strong> 01:02:42.550: SNI shown as <em>eIM Thales Demo Lab</em> (from servers.ini) with <em>(fallback)</em> — the ClientHello had no SNI, the proxy took the last DNS name — and <em>Handshake failed</em>: the card refused the certificate; 0 HTTP, 0 bytes. Unfold it to read the bench's hint in the <em>IPAe handshake</em> facts.</p>
+<p><strong>LISTEN</strong> at 01:02:32.442, mode mitm with a static certificate, no corporate proxy. <strong>DNS</strong> 01:02:36.502: <code>localhost</code> A → 127.0.0.1 (the card resolves the eIM through the proxy, which always answers with itself). <strong>TLS</strong> 01:02:36.507: MITM, SNI localhost, both handshakes in TLS 1.2 with the C02B cipher, 2 HTTP exchanges, 5 s long, closed by the IPAe (<code>mitm_socket_closed direction=IPAe_TO_EIM</code>). <strong>HTTP</strong> 01:02:36.719: getEimPackage → 200 OK with the <em>no package</em> flag; <strong>HTTP</strong> 01:02:36.924: handleNotification → 204 No Content. <strong>DNS</strong> 01:02:42.546: <code>eim-demo-lab.eu.tac.thalescloud.io</code> flagged <em>unknown host</em> (the simulator's proxy only knows <code>localhost</code>). <strong>TLS</strong> 01:02:42.550: no SNI in the ClientHello, so the line names the target the proxy took from the last DNS name, shown as <em>eIM Thales Demo Lab</em> (from servers.ini), with the <em>SNI fallback</em> flag — and <em>Handshake failed</em>: the card refused the certificate; 0 HTTP, 0 bytes. Unfold it to read the bench's hint in the <em>IPAe handshake</em> facts.</p>
 
 <!-- ------------------------------------------------------------------ -->
 <h3>9.4 HTTP / ESipa</h3>
@@ -727,7 +746,7 @@ npm run preview</code></pre>
 </table>
 <figure>
   <img src="screenshots/http-unfolded.png" alt="The getEimPackage exchange with its decoded request">
-  <figcaption>The decoded <em>GetEimPackageRequest</em> (63 bytes, root type <code>EsipaMessageFromIpaToEim</code>): <em>eidValue</em> Octet16 "8903302393111000000076822842339 (32 digits — likely an EID)", <em>notifyStateChange</em> NULL, <em>stateChangeCause</em> deviceChange (6), <em>rPLMN</em> 3 bytes 02 f8 10, <em>vendorSpecificInformation</em> with <em>vendorOid</em> 1.3.6.1.4.1.31746.1.800.20.10 → ReasonForPollingType; the <em>Bytes</em> block (tag bf 4f, offset 0, 63 bytes) with hex and ASCII columns; below it the response facts (Status 200 OK, Content-Length 6, Round trip 1 ms).</figcaption>
+  <figcaption>The decoded <em>GetEimPackageRequest</em> (63 bytes, root type <code>EsipaMessageFromIpaToEim</code>): <em>eidValue</em> Octet16 "89033023931110000000076822842339 (32 digits — likely an EID)", <em>notifyStateChange</em> NULL, <em>stateChangeCause</em> deviceChange (6), <em>rPLMN</em> 3 bytes 02 f8 10, <em>vendorSpecificInformation</em> with <em>vendorOid</em> 1.3.6.1.4.1.31746.1.800.20.10 → ReasonForPollingType; the <em>Bytes</em> block (tag bf 4f, offset 0, 63 bytes) with hex and ASCII columns; below it the response facts (Status 200 OK, Content-Length 6, Round trip 1 ms).</figcaption>
 </figure>
 <h4>Reading the sample run</h4>
 <p>The workflow panel says what happened in one glance: the card opened a TLS session, asked for a package (<em>GetEimPackageRequest</em>), got <em>eimPackageError: noEimPackageAvailable (1)</em> — so steps 4 and 5 (executing a package and reporting its result) could not happen and are crossed —, then sent a <em>HandleNotificationEsipa (pendingNotification)</em> answered 204. Exchange 1 is the request of the figure above; its response body <code>BF4F03020101</code> decodes as <em>GetEimPackageResponse</em>. Exchange 2 is the notification (153 bytes: a compact <em>HandleNotificationEsipa</em> carrying an EID, a notification address <code>eim-demo-lab.eu.tac.thalescloud.io</code> and a 64-byte signature — simulated, as samples/README.md says) with no body in the answer. The second TLS session of the run carried no HTTP, so it has no panel.</p>
@@ -768,7 +787,7 @@ npm run preview</code></pre>
 
 <!-- ------------------------------------------------------------------ -->
 <h3>9.8 TLS parser</h3>
-<figure>
+<figure class="narrow">
   <img src="screenshots/tls.png" alt="The TLS parser tab">
   <figcaption>The tab opens in its <em>Import "Export TLS Sessions" file</em> mode: a button <em>Import TLS session dump</em> and the text "Load the …_TLS_DNS.txt file produced by the Export TLS Sessions button; every byte of the TLS handshake is interpreted below." The two other modes, <em>From loaded trace</em> and <em>Set up your own session</em>, are the buttons on the top line.</figcaption>
 </figure>
@@ -776,7 +795,7 @@ npm run preview</code></pre>
 
 <!-- ------------------------------------------------------------------ -->
 <h3>9.9 ASN.1 parser</h3>
-<figure>
+<figure class="narrow">
   <img src="screenshots/asn1.png" alt="The ASN.1 parser tab">
   <figcaption>"Live BER decoding against SGP32Definitions — SGP.32 v1.2 Final, IPAe configuration (+ PKIX X.509 types and approximated SGP.22 imports) — 235 type definitions loaded, 1 decoded generically." The text field <em>BER-encoded payload (hex or Base64)</em>, the <em>Decode as</em> selector (<em>Auto-detect PDU type</em>), the <em>Compare with expected workflow</em> button, and the workflow line "3 step(s) from asn1-workflow.ini in the application folder — SGP.32 IPAe workflow (example) (3 payload(s)) · Load file… · Reload".</figcaption>
 </figure>
@@ -796,8 +815,8 @@ npm run preview</code></pre>
 <p>In live mode the first export asks for a folder once per session, and the files are named <code>ipae_live_&lt;yyyymmdd-hhmmss&gt;</code> plus the suffix. Each export ends with a <strong>result card</strong> in the panel — its title, what was exported, and one line per format saying where it went: "pcapng: saved in &lt;folder&gt;/&lt;file&gt;", "saved as &lt;file&gt;" (save dialog) or "&lt;file&gt; sent to your browser downloads — this browser cannot write into a chosen folder."</p>
 
 <h3>10.2 The buttons</h3>
-<table class="narrow">
-  <tr><th>Button</th><th>Content</th><th>File(s)</th><th>Result card</th></tr>
+<table class="exports">
+  <thead><tr><th>Button</th><th>Content</th><th>File(s)</th><th>Result card</th></tr></thead>
   <tr><td><strong>Export for Wireshark</strong></td><td>Every APDU of the modem log (command bytes followed by response bytes) as one GSMTAP frame: Ethernet / IPv4 127.0.0.1 → 127.0.0.1 / UDP 52555 → <strong>4729</strong> / GSMTAP header (type 0x04, SIM) / APDU. Needs the APDU bytes (DEBUG).</td><td><code>modem_APDU.pcapng</code> and/or <code>modem_APDU.txt</code></td><td>"GSM-SIM Export — 165 APDUs exported as a pcapng capture"; without bytes: "No APDU bytes in this log: the bench ran at INFO level — run it with --log-level DEBUG to get the bytes."</td></tr>
   <tr><td><strong>Export TLS Sessions</strong></td><td>The TLS records carried by every BIP channel, rebuilt from the SEND DATA / RECEIVE DATA bytes, as one TCP stream per channel (client 192.168.0.1, port 0xC000 + channel session id; server = the IPv4 and port of the OPEN CHANNEL, e.g. 127.0.0.1:443; a three-way handshake first, sequence numbers maintained), plus the DNS packets of the UDP channels as UDP frames (client port 49153 ↔ 53, server = the DNS address of the channel, e.g. 8.8.8.8).</td><td><code>modem_TLS_DNS.pcapng</code> / <code>.txt</code></td><td>"TLS Export — n TLS records extracted · n DNS packets extracted"; or "No TLS or DNS records found in the APDU data (no BIP channel carried any)."</td></tr>
   <tr><td><strong>Export decrypted HTTP</strong> (mode mitm) / <strong>Export relayed TLS</strong> (mode relay)</td><td>From the proxy log: every TLS session as one TCP stream — client 192.168.0.1 port 0xC000 + n (n = the rank of the session), server = the IPv4 of the target when the log gives one, else 10.0.0.1 — with one data frame per <code>TLS plaintext</code> chunk (mitm) on port <strong>80</strong>, or per <code>TLS bridge</code> chunk (relay) on port <strong>443</strong>, in log order.</td><td><code>proxy_HTTP.pcapng</code> / <code>.txt</code>, or <code>proxy_TLS_relay.pcapng</code> / <code>.txt</code></td><td>"Decrypted HTTP Export — 1 TLS session(s) exported as n TCP frame(s) — x B of decrypted HTTP (port 80) · written as a pcapng capture"; without bytes, the DEBUG hint.</td></tr>
@@ -832,9 +851,11 @@ npm run preview</code></pre>
 <p>A browser can neither read a file that keeps growing nor start a program. The local bridge, <code>local-bridge/ipae-proxy-bridge.mjs</code> (a single Node script without dependency), follows the newest run folders under <code>logs/</code> and streams their lines to the application over Server-Sent Events on <code>http://127.0.0.1:8734</code>; with <code>--spawn</code> it also starts and stops the bench.</p>
 
 <h3>11.1 Start the bridge</h3>
-<pre><code># ipae-xplorer/ — the bridge alone: it follows the logs, you start the bench yourself (section 5)
+<pre><code># ipae-xplorer/ — the bridge alone: it follows the logs,
+# you start the bench yourself (section 5)
 npm run bridge</code></pre>
-<pre><code># ipae-xplorer/ — the bridge starts the bench when the application clicks Live (the venv's Python is given with --python)
+<pre><code># ipae-xplorer/ — the bridge starts the bench when the application clicks Live
+# (the venv's Python is given with --python)
 node local-bridge/ipae-proxy-bridge.mjs --spawn --python ..\.venv\Scripts\python.exe -- --config config.toml --log-level DEBUG</code></pre>
 <pre><code># ipae-xplorer/ — the same on Linux
 node local-bridge/ipae-proxy-bridge.mjs --spawn --python ../.venv/bin/python -- --config config.toml --log-level DEBUG</code></pre>
@@ -842,7 +863,7 @@ node local-bridge/ipae-proxy-bridge.mjs --spawn --python ../.venv/bin/python -- 
 <p class="expect">the bridge prints where it listens and what it watches, then waits:</p>
 <pre><code>[bridge] ipae-terminal-proxy bridge listening on http://127.0.0.1:8734
 [bridge] logs folder: C:\work\ipae-proxy\logs
-[bridge] /start also runs: python ..\.venv\Scripts\python.exe -m ipae_terminal_proxy.cli run --config config.toml --log-level DEBUG  (cwd C:\work\ipae-proxy)   ← only with --spawn
+[bridge] /start also runs: ..\.venv\Scripts\python.exe -m ipae_terminal_proxy.cli run --config config.toml --log-level DEBUG  (cwd C:\work\ipae-proxy)   ← only with --spawn
 [bridge] waiting for the web app to POST /start</code></pre>
 
 <h3>11.2 Options</h3>
@@ -893,7 +914,14 @@ eim-demo-lab.eu.tac.thalescloud.io:443 = eIM Thales Demo Lab
 eim-demo.eu.tac.thalescloud.io:443 = eIM Thales Demo
 eim-verizon-staginglab.us.tac.thalescloud.io:443 = eIM Verizon staging lab
 13.39.169.102:443 = eIM Thales Demo Lab
-8.8.8.8:53 = DNS Google</code></pre>
+13.38.212.83:443 = eIM Thales Demo Lab
+52.47.40.152:443 = eIM Thales Demo Lab
+35.181.31.107:443 = eIM Thales Demo
+15.236.221.141:443 = eIM Thales Demo
+15.188.250.192:443 = eIM Thales Demo
+8.8.8.8:53 = DNS Google
+8.8.4.4:53 = DNS Google</code></pre>
+<p>These are the fourteen entries of the file as shipped (its comment header left out): the local proxy, the three eIM names and the addresses they resolved to when the file was written, and Google's DNS.</p>
 <div class="filecard"><div class="path">asn1-workflow.ini</div><div class="role">The expected ASN.1 workflow of the ASN.1 parser tab (section 13): a <code>title</code>, then one <code>[section]</code> per exchange in workflow order with <code>sent =</code> (the payload the IPA / eUICC sends, hex with any separators), <code>received =</code> (the answer) and <code>note =</code>; either payload may be left out; a long payload continues on the next lines (hex only).</div></div>
 <pre><code>title = SGP.32 IPAe workflow (example)
 
@@ -914,7 +942,7 @@ note = EimAcknowledgements for the two previous eIM packages</code></pre>
 <!-- ======================================================================= -->
 <h2 id="s13">13. The TLS parser and ASN.1 parser tabs</h2>
 <h3>13.1 TLS parser</h3>
-<p>Three modes on the top line. <em>From loaded trace</em>: "TLS records extracted directly from the BIP channel data of the loaded trace, one session per channel from its OPEN CHANNEL to its CLOSE CHANNEL" — here the channel data of the APDUs of the modem log; each session gets a header (channel, destination, outcome) and a record list where every record is interpreted byte by byte: record header (type, version, length), handshake messages (ClientHello with its random, cipher suites and extensions — the SNI among them —, ServerHello with the chosen cipher, Certificate, Server Key Exchange, Client Key Exchange, Change Cipher Spec, Finished), Application Data, Alert (level, description: close_notify, bad_certificate…). <em>Import "Export TLS Sessions" file</em>: the same view for a <code>…_TLS_DNS.txt</code> dump (section 10.4), with a summary line "&lt;file&gt; — n frame(s), n TLS connection(s), n DNS packet(s)" and a <em>DNS packets</em> table (Time, Source, Destination, Summary).</p>
+<p>Three modes on the top line. <em>From loaded trace</em>: "TLS records extracted directly from the BIP channel data of the loaded trace (…), one session per channel from its OPEN CHANNEL to its CLOSE CHANNEL" (the sentence still names comXplorer's trace formats) — here the channel data of the APDUs of the modem log; each session gets a header (channel, destination, outcome) and a record list where every record is interpreted byte by byte: record header (type, version, length), handshake messages (ClientHello with its random, cipher suites and extensions — the SNI among them —, ServerHello with the chosen cipher, Certificate, Server Key Exchange, Client Key Exchange, Change Cipher Spec, Finished), Application Data, Alert (level, description: close_notify, bad_certificate…). <em>Import "Export TLS Sessions" file</em>: the same view for a <code>…_TLS_DNS.txt</code> dump (section 10.4), with a summary line "&lt;file&gt; — n frame(s), n TLS connection(s), n DNS packet(s)" and a <em>DNS packets</em> table (Time, Source, Destination, Summary).</p>
 <p><em>Set up your own session</em> is a small laboratory that builds a TLS session from parameters — version, server name (SNI on/off and host), ALPN protocols, flag extensions, the cipher suite selected by the server, client and server application data ("Reset all parameters to the xargs.org-style defaults", after The Illustrated TLS Connection) — and shows the resulting records with the same annotation: useful to see what a normal handshake looks like next to the card's.</p>
 
 <h3>13.2 ASN.1 parser</h3>
@@ -922,9 +950,9 @@ note = EimAcknowledgements for the two previous eIM packages</code></pre>
 <p><em>Compare with expected workflow</em> compares every payload of the text field with the payloads of <code>asn1-workflow.ini</code> (section 12): the panel <em>Comparison with the expected workflow</em> lists the <em>Workflow steps</em> (Step, Sent, Received — each with a verdict) and the <em>Payloads of the text field</em> (Payload, Matched workflow payload, Verdict: same bytes, differing fields, or a payload the workflow does not expect). Paste the sample request (section 9.9) and compare: it matches step 2 byte for byte.</p>
 
 <!-- ======================================================================= -->
-<h2 id="s14" class="pagebreak">14. Troubleshooting</h2>
-<table class="narrow">
-  <tr><th>Symptom</th><th>Cause</th><th>Fix</th></tr>
+<h2 id="s14">14. Troubleshooting</h2>
+<table class="sym">
+  <thead><tr><th>Symptom</th><th>Cause</th><th>Fix</th></tr></thead>
   <tr><td><code>ipae-terminal-proxy: command not found</code> / not recognized</td><td>The scripts folder of the interpreter is not on the PATH, or another Python is active.</td><td>Activate the environment, or use <code>python -m ipae_terminal_proxy.cli …</code>.</td></tr>
   <tr><td><code>erreur de configuration: fichier de configuration introuvable: config.toml</code></td><td>No <code>config.toml</code> in the working directory (or a wrong <code>--config</code>).</td><td>Section 4.2: copy <code>config.example.toml</code>; run from the repository root.</td></tr>
   <tr><td><code>erreur de configuration: cle inconnue: [proxy].xyz</code>, <code>section de configuration inconnue</code>, <code>[proxy].tls_mode invalide</code>…</td><td>A typo or an invalid value in the file, the environment or <code>--set</code>.</td><td>Compare with <code>config.example.toml</code> (every key is there).</td></tr>
@@ -934,11 +962,11 @@ note = EimAcknowledgements for the two previous eIM packages</code></pre>
   <tr><td><code>connect_retry</code> with a pyscard message such as "Card is unpowered"</td><td>Reader present, card absent or badly inserted.</td><td>Insert the card; the modem retries.</td></tr>
   <tr><td><code>CAT card_lost</code>, <code>CAT recovering</code>, then <code>connect_retry</code></td><td>The card was removed while running.</td><td>Reinsert it: the modem reconnects with a new session id and restarts from TERMINAL PROFILE.</td></tr>
   <tr><td>The proxy dies with <code>OSError … Address already in use</code> (Linux text); with the supervisor: <code>SUP child_exit role=proxy code=1</code> ×5 then <code>SUP give_up … "trop de redemarrages"</code></td><td>Port 8443 is taken (a previous proxy, another program).</td><td>Stop the other process or set <code>proxy.local_port</code> for both processes.</td></tr>
-  <tr><td><code>BIP open … error="… Connection refused" result=failure</code>, terminal response result 21</td><td>The proxy is not listening where the modem connects.</td><td>Start the proxy first; same <code>proxy.local_host</code> / <code>local_port</code> on both sides.</td></tr>
-  <tr><td><code>TLS mitm_client_handshake result=failure … hint="l'IPAe a probablement refuse le certificat du proxy …"</code>; modem side <code>BIP tls_alert_sent</code></td><td>The card refuses the proxy certificate (TLS #1).</td><td>Section 4.4: <code>gen-ca</code> + install the CA in the card, or <code>static</code> with an accepted PEM, or <code>--tls-mode relay</code>.</td></tr>
+  <tr><td><code>BIP open … result=failure error="… Connection refused"</code>, terminal response result 21</td><td>The proxy is not listening where the modem connects.</td><td>Start the proxy first; same <code>proxy.local_host</code> / <code>local_port</code> on both sides.</td></tr>
+  <tr><td><code>TLS mitm_client_handshake hint="l'IPAe a probablement refuse le certificat du proxy …" result=failure …</code>; modem side <code>BIP tls_alert_sent</code></td><td>The card refuses the proxy certificate (TLS #1).</td><td>Section 4.4: <code>gen-ca</code> + install the CA in the card, or <code>static</code> with an accepted PEM, or <code>--tls-mode relay</code>.</td></tr>
   <tr><td><code>TLS mitm_cert_error … requiert la bibliotheque cryptography</code></td><td>Mode <code>ca</code> without cryptography.</td><td><code>pip install -e ".[mitm]"</code>, or mode <code>static</code>.</td></tr>
   <tr><td><code>TLS mitm_cert_error … chargement du certificat statique impossible (certs/x.crt)</code></td><td>The static PEM for that SNI is missing or unreadable.</td><td>One <code>{sni}</code> file per host the card asks for, or a single file without <code>{sni}</code>.</td></tr>
-  <tr><td><code>TLS mitm_upstream_handshake result=failure … CERTIFICATE_VERIFY_FAILED … hint="certificat de l'eIM refuse par le proxy …"</code></td><td>The eIM CA is not in the system store (TLS #2).</td><td><code>mitm_upstream_ca_file</code> (section 4.5), or <code>mitm_verify_upstream = false</code> on a bench.</td></tr>
+  <tr><td><code>TLS mitm_upstream_handshake hint="certificat de l'eIM refuse par le proxy …" result=failure error="… CERTIFICATE_VERIFY_FAILED …"</code></td><td>The eIM CA is not in the system store (TLS #2).</td><td><code>mitm_upstream_ca_file</code> (section 4.5), or <code>mitm_verify_upstream = false</code> on a bench.</td></tr>
   <tr><td><code>mitm_upstream_handshake … error="Proxy CONNECT refuse"</code></td><td>The corporate proxy refused the tunnel.</td><td>Check the URL, credentials and allowed ports (section 4.6).</td></tr>
   <tr><td><code>PROXY corporate_proxy url=…</code> although you configured nothing</td><td><code>HTTPS_PROXY</code> / <code>HTTP_PROXY</code> set in the shell.</td><td>Unset the variable; the file cannot cancel it.</td></tr>
   <tr><td><code>mitm_upstream_handshake</code> / <code>relay_error</code> with a name-resolution or timeout error, <code>mode=direct</code></td><td>No DNS or no route to the eIM from this PC.</td><td>Check the network; use the corporate proxy if the site requires it.</td></tr>
@@ -948,7 +976,6 @@ note = EimAcknowledgements for the two previous eIM packages</code></pre>
   <tr><td><code>TAC trigger_complete result=failure error="SELECT TACv3.x refuse, SW=6A82"</code></td><td>The TACv3 applet is not found on the card.</td><td>Check <code>tac.v3_aid_hex</code> with the card's documentation; retried after <code>interval_seconds</code>.</td></tr>
   <tr><td><code>TAC trigger_complete result=failure error="Trigger GetEIMPackage refuse, SW=…"</code></td><td>The applet refused the trigger.</td><td>Depends on the card (conditions of use); retried after <code>interval_seconds</code>.</td></tr>
   <tr><td><code>PROXY payload_unknown first_byte=0x…</code></td><td>The channel's first bytes are neither DNS nor TLS.</td><td>Inspect the <code>BIP send</code> bytes of that channel (IPAe (modem) tab, BIP data chips).</td></tr>
-  <tr><td>Test <code>test_leaf_matches_official_eim_profile</code> fails with <code>AttributeError: … 'not_valid_after_utc'</code></td><td>An older cryptography (41.0.7 here).</td><td>Upgrade cryptography; the bench itself is not affected.</td></tr>
   <tr><td>App: "No event recognized — expected the modem.jsonl / proxy.jsonl (or .log) files written by ipae-terminal-proxy"</td><td>The file is not a bench log.</td><td>Load the files of a run folder under <code>logs/</code>.</td></tr>
   <tr><td>App: "no payload bytes (INFO level)"; tabs say "run the bench with --log-level DEBUG"; exports answer "No APDU bytes in this log…"</td><td>The bench ran at INFO.</td><td><code>--log-level DEBUG</code> or <code>logging.level = "DEBUG"</code>.</td></tr>
   <tr><td>App: "No proxy log: the Proxy and HTTP tabs stay empty." / "No modem log: …"; Timeline: "Only the modem log is loaded…"</td><td>One file of the pair was not loaded.</td><td>Load both files of the same run, or the <code>logs/</code> folder.</td></tr>
