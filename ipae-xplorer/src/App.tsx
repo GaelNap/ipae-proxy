@@ -15,7 +15,7 @@
  * load, as card-trace's ensureTraceFolder does — or in the folder chosen for
  * the live session; without a handle the save dialog takes over.
  */
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Braces, FileText, Globe, LayoutDashboard, ListOrdered, Lock, Network, ScrollText, Smartphone } from 'lucide-react';
 import { EventList } from './components/EventList';
 import { ModemOverview } from './components/ModemOverview';
@@ -155,6 +155,23 @@ function App() {
   const [exportFormats, setExportFormats] = useState<ExportFormats>({ hexdump: false, pcapng: true });
   const live = useIpaeLive();
 
+  // The control panel of the virtual bench (bolt/ui, mounted when the ipae-sim
+  // plugin is active) starts and stops the live mode through this event, so
+  // its runs stream into the tabs like a bench followed by the real bridge.
+  const { start: startLive, stop: stopLive, close: closeLive } = live;
+  useEffect(() => {
+    const onLiveRequest = (event: Event) => {
+      const detail = (event as CustomEvent<string>).detail;
+      if (detail === 'start') void startLive();
+      else if (detail === 'stop') void stopLive();
+      else if (detail === 'close') closeLive();
+      else return;
+      event.preventDefault();
+    };
+    window.addEventListener('ipae-live', onLiveRequest);
+    return () => window.removeEventListener('ipae-live', onLiveRequest);
+  }, [startLive, stopLive, closeLive]);
+
   // The server names of servers.ini (application folder, or the file picked in the Session overview), shared by every tab.
   const serverNamesFile = useSideFile('servers.ini');
   const serverNames = useMemo(() => parseServerNames(serverNamesFile.text), [serverNamesFile.text]);
@@ -178,7 +195,7 @@ function App() {
   /** Identity of the loaded run, for the tabs that reset their unfolded cards on a new load. */
   const runName = live.visible ? 'live' : `${modemName}|${proxyName}`;
 
-  const { visible: liveVisible, close: closeLive } = live;
+  const { visible: liveVisible } = live;
 
   /** The files read by the action panel: parsed, merged, and shown in place of the live session. */
   const handleFilesLoad = useCallback(

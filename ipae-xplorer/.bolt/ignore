@@ -1,0 +1,8 @@
+node_modules
+dist
+docs/*.pdf
+docs/*.html
+docs/screenshots
+samples/*.log
+samples/info-level
+logs

@@ -1,0 +1,14 @@
+{
+  "name": "ipae-proxy-workspace",
+  "private": true,
+  "description": "Opens the repository in bolt.new / StackBlitz: installs and runs ipae-xplorer with its virtual bench (see ipae-xplorer/bolt/README.md). The bench itself is the Python package ipae_terminal_proxy.",
+  "scripts": {
+    "postinstall": "npm --prefix ipae-xplorer install --no-audit --no-fund",
+    "dev": "npm --prefix ipae-xplorer run dev:sim",
+    "build": "npm --prefix ipae-xplorer run build",
+    "preview": "npm --prefix ipae-xplorer run preview:sim",
+    "check": "npm --prefix ipae-xplorer run check:sim",
+    "typecheck": "npm --prefix ipae-xplorer run typecheck",
+    "lint": "npm --prefix ipae-xplorer run lint"
+  }
+}

@@ -226,6 +226,19 @@ TLS, certificats et traces HTTP du mode mitm, le double handshake TLS de bout en
 bout (sans carte, en loopback) et le dispatch des commandes proactives (via un
 faux transport PC/SC).
 
+## Banc virtuel dans bolt.new (sans carte, sans Python)
+
+`ipae-xplorer/bolt/` est un module annexe de l'application web : le proxy et
+le modem portes en TypeScript sur un reseau en memoire, une carte scriptee, un
+eIM factice et un TLS virtuel, servis par le serveur de developpement de
+l'application derriere la meme API que le bridge local. Ouvrir le depot dans
+bolt.new (`https://bolt.new/~/github.com/GaelNap/ipae-proxy`, puis `npm
+install && npm run dev`) ou lancer `cd ipae-xplorer && npm run dev:sim`
+permet de visualiser une execution simulee dans tous les onglets et de la
+piloter depuis la page (declenchement TAC, trajet avec ou sans SNI, retrait de
+la carte, eIM hors service, bascule mitm / relay...). Voir
+`ipae-xplorer/bolt/README.md`.
+
 ## Arret propre
 
 `Ctrl+C` ou `SIGTERM`/`CTRL_BREAK` : les canaux BIP sont fermes, la connexion

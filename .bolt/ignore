@@ -1,0 +1,11 @@
+ipae-xplorer/node_modules
+ipae-xplorer/dist
+ipae-xplorer/docs/*.pdf
+ipae-xplorer/docs/*.html
+ipae-xplorer/docs/screenshots
+ipae-xplorer/samples/*.log
+ipae-xplorer/samples/info-level
+ipae_terminal_proxy.egg-info
+__pycache__
+.pytest_cache
+logs

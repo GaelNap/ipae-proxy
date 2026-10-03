@@ -17,6 +17,8 @@ npm run typecheck    # tsc
 npm run lint         # eslint
 npm run check:samples   # parse + analyse the sample logs, assert the counts
 npm run bridge       # local bridge for the live mode (see local-bridge/README.md)
+npm run dev:sim      # the app with the virtual bench of bolt/ (no Python, no card needed)
+npm run check:sim    # run the virtual bench headless through the analyzers, assert the counts
 ```
 
 The two guides are in `docs/`: **step-by-step-guide.pdf** (from launching
@@ -82,6 +84,18 @@ script that follows the newest run folders under `logs/` and streams their
 lines to the app (Server-Sent Events on `http://127.0.0.1:8734`). *Live
 (bridge)* in the app then shows the bench as it runs; with `--spawn` the
 bridge also launches `ipae-terminal-proxy run`. See `local-bridge/README.md`.
+
+## Virtual bench (bolt.new, or no card at hand)
+
+`bolt/` is an addon that runs the bench **inside the app's dev server**: the
+modem and proxy logic ported to TypeScript on an in-memory network, a
+scripted card, a fake eIM and a virtual TLS, behind the same API as the local
+bridge. `npm run dev:sim` turns it on (as does opening the repository in
+bolt.new or StackBlitz, where the Python bench cannot run); the *Live
+(bridge)* button then streams a simulated run, and a *Virtual bench* drawer
+lets you steer it — trigger GetEIMPackage, send the card on a trip with or
+without SNI, pull the card out, take the eIM down, switch the proxy between
+mitm and relay. See [bolt/README.md](bolt/README.md).
 
 ## Configuration files next to the application
 

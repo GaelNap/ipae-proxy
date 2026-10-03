@@ -5,12 +5,15 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:sim": "vite --mode sim",
     "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit -p tsconfig.app.json",
+    "preview:sim": "vite preview --mode sim",
+    "typecheck": "tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.node.json",
     "bridge": "node local-bridge/ipae-proxy-bridge.mjs",
-    "check:samples": "node tools/check-samples.mjs"
+    "check:samples": "node tools/check-samples.mjs",
+    "check:sim": "node tools/check-sim.mjs"
   },
   "dependencies": {
     "html-to-image": "^1.11.13",
@@ -20,6 +23,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.9.1",
+    "@types/node": "^20.19.43",
     "@types/react": "^18.3.5",
     "@types/react-dom": "^18.3.0",
     "@vitejs/plugin-react": "^4.3.1",
