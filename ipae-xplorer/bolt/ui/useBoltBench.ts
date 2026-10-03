@@ -1,34 +1,28 @@
 /**
- * The React hook behind the control panel: polls the virtual bench's status
- * (/__ipae/status), reads and writes its configuration (/config), sends the
- * actions (/control) and the start / stop requests.
+ * The React hook behind the control panel: polls the virtual bench's status,
+ * reads and writes its configuration, sends the actions and the start / stop
+ * requests — through the bench running in the page (VITE_IPAE_BRIDGE_URL =
+ * `browser`, the default of a sim build) or through the API the Vite plugin
+ * serves (a URL such as /__ipae).
  *
  * Starting and stopping go through the app's own live mode when it listens
  * (App.tsx handles the `ipae-live` window event and calls useIpaeLive), so
  * the Live button, the status card and the event stream stay in sync; a page
  * without that listener gets the API called directly.
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
-import type { BenchAction, BenchStatus } from '../sim/bench';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { BenchAction } from '../sim/bench';
 import type { BenchConfig } from '../sim/config';
+import type { BenchNote, ControllerStatus } from '../sim/controller';
+import { browserBenchApi, BROWSER_TRANSPORT } from '../browser/browserBench';
+import { fetchBenchApi, type BenchApi } from './benchApi';
 
-export const BENCH_BASE: string = (import.meta.env.VITE_IPAE_BRIDGE_URL as string | undefined) ?? '/__ipae';
-
-export interface BridgeStatus {
-  following: boolean;
-  runs: number;
-  bench: BenchStatus | null;
-  live_settings: string[];
-}
-
-export interface BenchNote {
-  at: number;
-  text: string;
-}
+export const BENCH_BASE: string = (import.meta.env.VITE_IPAE_BRIDGE_URL as string | undefined) ?? BROWSER_TRANSPORT;
 
 export interface BoltBench {
   base: string;
-  status: BridgeStatus | null;
+  label: string;
+  status: ControllerStatus | null;
   config: BenchConfig | null;
   notes: BenchNote[];
   /** The last answer of an action or a configuration change. */
@@ -52,7 +46,8 @@ function askLiveMode(detail: 'start' | 'stop'): boolean {
 }
 
 export function useBoltBench(active: boolean): BoltBench {
-  const [status, setStatus] = useState<BridgeStatus | null>(null);
+  const api: BenchApi = useMemo(() => (BENCH_BASE === BROWSER_TRANSPORT ? browserBenchApi() : fetchBenchApi(BENCH_BASE)), []);
+  const [status, setStatus] = useState<ControllerStatus | null>(null);
   const [config, setConfig] = useState<BenchConfig | null>(null);
   const [notes, setNotes] = useState<BenchNote[]>([]);
   const [message, setMessage] = useState('');
@@ -62,28 +57,19 @@ export function useBoltBench(active: boolean): BoltBench {
 
   const refresh = useCallback(async () => {
     try {
-      const [statusResponse, notesResponse] = await Promise.all([fetch(`${BENCH_BASE}/status`), fetch(`${BENCH_BASE}/notes`)]);
-      if (!statusResponse.ok) throw new Error(`HTTP ${statusResponse.status}`);
-      const payload = (await statusResponse.json()) as BridgeStatus;
+      const [payload, latestNotes] = await Promise.all([api.status(), api.notes()]);
       setStatus(payload);
       if (Array.isArray(payload.live_settings)) setLiveSettings(payload.live_settings);
-      if (notesResponse.ok) {
-        const n = (await notesResponse.json()) as { notes?: BenchNote[] };
-        setNotes(n.notes ?? []);
-      }
+      setNotes(latestNotes);
       setError('');
       if (!configLoaded.current) {
-        const configResponse = await fetch(`${BENCH_BASE}/config`);
-        if (configResponse.ok) {
-          const c = (await configResponse.json()) as { config: BenchConfig };
-          setConfig(c.config);
-          configLoaded.current = true;
-        }
+        setConfig(await api.getConfig());
+        configLoaded.current = true;
       }
     } catch (err) {
-      setError(`The virtual bench API at ${BENCH_BASE} does not answer (${(err as Error).message}). Is the dev server running with the ipae-sim plugin (npm run dev:sim)?`);
+      setError(`The virtual bench at ${api.label} does not answer (${(err as Error).message}). Is the dev server running with the ipae-sim plugin (npm run dev:sim)?`);
     }
-  }, []);
+  }, [api]);
 
   useEffect(() => {
     if (!active) return;
@@ -95,63 +81,59 @@ export function useBoltBench(active: boolean): BoltBench {
   const saveConfig = useCallback(
     async (patch: Partial<Record<keyof BenchConfig, unknown>>): Promise<boolean> => {
       try {
-        const response = await fetch(`${BENCH_BASE}/config`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch) });
-        const payload = (await response.json()) as { config?: BenchConfig; applied?: string[]; error?: string };
-        if (!response.ok) {
-          setMessage(payload.error ?? `HTTP ${response.status}`);
+        const result = await api.setConfig(patch);
+        if (result.error) {
+          setMessage(result.error);
           return false;
         }
-        if (payload.config) setConfig(payload.config);
-        const applied = payload.applied ?? [];
-        setMessage(applied.length > 0 ? `Applied now: ${applied.join(', ')}` : 'Saved; applies at the next start.');
+        if (result.config) setConfig(result.config);
+        setMessage(result.applied.length > 0 ? `Applied now: ${result.applied.join(', ')}` : 'Saved; applies at the next start.');
         return true;
       } catch (err) {
         setMessage((err as Error).message);
         return false;
       }
     },
-    []
+    [api]
   );
 
   const control = useCallback(
     async (action: BenchAction): Promise<boolean> => {
       try {
-        const response = await fetch(`${BENCH_BASE}/control`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(action) });
-        const payload = (await response.json()) as { ok?: boolean; message?: string };
-        setMessage(payload.message ?? (response.ok ? 'done' : `HTTP ${response.status}`));
+        const result = await api.control(action);
+        setMessage(result.message);
         void refresh();
-        return Boolean(payload.ok);
+        return result.ok;
       } catch (err) {
         setMessage((err as Error).message);
         return false;
       }
     },
-    [refresh]
+    [api, refresh]
   );
 
   const start = useCallback(async () => {
     setMessage('');
     if (askLiveMode('start')) return;
     try {
-      const response = await fetch(`${BENCH_BASE}/start`, { method: 'POST' });
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      await api.start();
       setMessage('Bench started (the live view is not connected: click Live (bridge) in the right panel).');
     } catch (err) {
       setMessage(`Cannot start: ${(err as Error).message}`);
     }
     void refresh();
-  }, [refresh]);
+  }, [api, refresh]);
 
   const stop = useCallback(async () => {
     setMessage('');
     if (askLiveMode('stop')) return;
     try {
-      await fetch(`${BENCH_BASE}/stop`, { method: 'POST' });
+      await api.stop();
     } catch (err) {
       setMessage(`Cannot stop: ${(err as Error).message}`);
     }
     void refresh();
-  }, [refresh]);
+  }, [api, refresh]);
 
-  return { base: BENCH_BASE, status, config, notes, message, error, liveSettings, refresh, saveConfig, control, start, stop };
+  return { base: BENCH_BASE, label: api.label, status, config, notes, message, error, liveSettings, refresh, saveConfig, control, start, stop };
 }

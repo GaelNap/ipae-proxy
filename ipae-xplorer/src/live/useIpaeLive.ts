@@ -1,9 +1,10 @@
 /**
- * React hook driving the live mode: talks to the local bridge
- * (local-bridge/ipae-proxy-bridge.mjs), which tails the newest
- * logs/<process>_<date>_<time>_<pid>/<process>.jsonl files of the bench,
- * subscribes to its SSE stream and turns every line into an IpaeLogEvent of
- * the right file.
+ * React hook driving the live mode: through a transport (liveTransport.ts)
+ * it talks to the local bridge (local-bridge/ipae-proxy-bridge.mjs), which
+ * tails the newest logs/<process>_<date>_<time>_<pid>/<process>.jsonl files
+ * of the bench, or to the virtual bench of bolt/ (served by the dev server,
+ * or running in the page), and turns every line into an IpaeLogEvent of the
+ * right file.
  *
  * One IpaeLogFile per source seen (modem, proxy, supervisor). The lines are
  * parsed as they arrive with parseIpaeLine and shown in batches every 200 ms:
@@ -18,6 +19,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { IpaeLogEvent, IpaeLogFile, IpaeLogFormat, IpaeProcess } from '../types/ipae';
 import { describeFile, parseIpaeLine } from '../utils/ipaeLogParser';
+import { resolveLiveTransports, type BridgeFile, type BridgeLine, type BridgeStatus, type LiveTransport } from './liveTransport';
 
 export type LiveStatus = 'idle' | 'connecting' | 'streaming' | 'stopped' | 'exited' | 'error';
 
@@ -30,6 +32,7 @@ const MAX_ERRORS_PER_SOURCE = 200;
 /** Lines are shown in batches, so the re-analysis of every tab is not run for each line. */
 const FLUSH_DELAY_MS = 200;
 
+/** A bridge URL (the local bridge, or /__ipae of the ipae-sim plugin), or the name of a registered transport (`browser`). */
 const BRIDGE_URL: string = (import.meta.env.VITE_IPAE_BRIDGE_URL as string | undefined) ?? 'http://127.0.0.1:8734';
 
 /** The order the live files are listed in: the card side first, then the network side. */
@@ -48,6 +51,7 @@ export interface IpaeLive {
   counts: LiveCounts;
   /** True whenever the live files should replace the loaded ones. */
   visible: boolean;
+  /** What the live mode follows: the bridge URL, or the name of the in-page bench. */
   bridgeUrl: string;
   start: () => Promise<void>;
   stop: () => Promise<void>;
@@ -56,24 +60,6 @@ export interface IpaeLive {
   clear: () => void;
   /** Stops the session, drops the events and returns to the file view. */
   close: () => void;
-}
-
-/** What the bridge puts in a `line` event. */
-interface BridgeLine {
-  source?: string;
-  file?: string;
-  line?: string;
-}
-
-interface BridgeStatus {
-  state?: string;
-  message?: string;
-  code?: number | string;
-}
-
-interface BridgeFile {
-  source?: string;
-  path?: string;
 }
 
 /** The lines of one source as they arrive, and the file last built from them. */
@@ -100,21 +86,13 @@ function newSource(process: IpaeProcess, name: string): LiveSource {
   return { process, name, format: 'jsonl', events: [], errors: [], lines: 0, nextIndex: 0, dirty: false };
 }
 
-function parseJson<T>(data: unknown): T | null {
-  if (typeof data !== 'string') return null;
-  try {
-    return JSON.parse(data) as T;
-  } catch {
-    return null;
-  }
-}
-
 export function useIpaeLive(): IpaeLive {
   const [status, setStatus] = useState<LiveStatus>('idle');
   const [error, setError] = useState('');
   const [files, setFiles] = useState<IpaeLogFile[]>([]);
   const [counts, setCounts] = useState<LiveCounts>(EMPTY_LIVE_COUNTS);
-  const esRef = useRef<EventSource | null>(null);
+  const transportRef = useRef<LiveTransport | null>(null);
+  const [bridgeLabel, setBridgeLabel] = useState(BRIDGE_URL);
   const statusRef = useRef<LiveStatus>('idle');
   // The lines of every source, buffered between two batches.
   const sourcesRef = useRef<Map<IpaeProcess, LiveSource>>(new Map());
@@ -220,16 +198,14 @@ export function useIpaeLive(): IpaeLive {
   );
 
   const disconnect = useCallback(() => {
-    esRef.current?.close();
-    esRef.current = null;
+    transportRef.current?.disconnect();
     clearTimers();
     flushPending();
   }, [clearTimers, flushPending]);
 
   useEffect(
     () => () => {
-      esRef.current?.close();
-      esRef.current = null;
+      transportRef.current?.disconnect();
       clearTimers();
     },
     [clearTimers]
@@ -242,74 +218,75 @@ export function useIpaeLive(): IpaeLive {
     setError('');
     setStatusBoth('connecting');
 
+    // The transport named by VITE_IPAE_BRIDGE_URL; when it is a URL that does
+    // not answer and the in-page bench is there (a sim build), the bench
+    // takes over — a static page then needs no server at all.
+    const { primary, fallback } = resolveLiveTransports(BRIDGE_URL);
+    let transport = primary;
     try {
-      const response = await fetch(`${BRIDGE_URL}/start`, { method: 'POST' });
-      if (!response.ok) throw new Error(`bridge answered HTTP ${response.status}`);
-    } catch {
-      setStatusBoth('error');
-      setError(
-        `Cannot reach the ipae-proxy bridge at ${BRIDGE_URL}. Start it on this machine with: npm run bridge (node local-bridge/ipae-proxy-bridge.mjs, see local-bridge/README.md).`
-      );
-      return;
+      await primary.start();
+    } catch (primaryError) {
+      if (!fallback) {
+        setStatusBoth('error');
+        setError(
+          `Cannot reach the ipae-proxy bridge at ${BRIDGE_URL}. Start it on this machine with: npm run bridge (node local-bridge/ipae-proxy-bridge.mjs, see local-bridge/README.md).`
+        );
+        return;
+      }
+      try {
+        await fallback.start();
+        transport = fallback;
+      } catch (fallbackError) {
+        setStatusBoth('error');
+        setError(`Neither the bridge at ${BRIDGE_URL} (${(primaryError as Error).message}) nor the ${fallback.label} (${(fallbackError as Error).message}) could start.`);
+        return;
+      }
     }
+    transportRef.current = transport;
+    setBridgeLabel(transport.label);
 
-    const es = new EventSource(`${BRIDGE_URL}/stream`);
-    esRef.current = es;
-
-    es.onopen = () => {
-      if (statusRef.current === 'connecting') setStatusBoth('streaming');
-    };
-
-    es.addEventListener('line', event => {
-      const data = parseJson<BridgeLine>((event as MessageEvent).data);
-      if (!data || typeof data.line !== 'string') return;
-      pushLine(asProcess(data.source), data.file, data.line);
-      if (statusRef.current === 'connecting') setStatusBoth('streaming');
+    transport.connect({
+      onOpen: () => {
+        if (statusRef.current === 'connecting') setStatusBoth('streaming');
+      },
+      onLine: (data: BridgeLine) => {
+        if (typeof data.line !== 'string') return;
+        pushLine(asProcess(data.source), data.file, data.line);
+        if (statusRef.current === 'connecting') setStatusBoth('streaming');
+      },
+      onFile: (data: BridgeFile) => {
+        // Names the file (or switches to the new run folder) so it is listed even before its first line.
+        const s = sourceFor(asProcess(data.source), data.path);
+        s.dirty = true;
+        scheduleFlush();
+      },
+      onStatus: (data: BridgeStatus) => {
+        if (data.state === 'exited') {
+          setStatusBoth('exited');
+          setError(data.message ?? `The bench exited (code ${data.code ?? '?'}).`);
+        } else if (data.state === 'error') {
+          setStatusBoth('error');
+          setError(data.message ?? 'Bridge reported an error.');
+        } else if (data.state === 'started' && statusRef.current === 'connecting') {
+          setStatusBoth('streaming');
+        } else if (data.state === 'idle' && statusRef.current === 'streaming') {
+          // Following was stopped on the bridge side (another client, or its own shutdown).
+          setStatusBoth('stopped');
+        }
+      },
+      onError: message => {
+        if (statusRef.current === 'connecting') {
+          setStatusBoth('error');
+          setError(message);
+          disconnect();
+        }
+      },
     });
-
-    es.addEventListener('file', event => {
-      const data = parseJson<BridgeFile>((event as MessageEvent).data);
-      if (!data) return;
-      // Names the file (or switches to the new run folder) so it is listed even before its first line.
-      const s = sourceFor(asProcess(data.source), data.path);
-      s.dirty = true;
-      scheduleFlush();
-    });
-
-    es.addEventListener('status', event => {
-      const data = parseJson<BridgeStatus>((event as MessageEvent).data);
-      if (!data) return;
-      if (data.state === 'exited') {
-        setStatusBoth('exited');
-        setError(data.message ?? `The bench exited (code ${data.code ?? '?'}).`);
-      } else if (data.state === 'error') {
-        setStatusBoth('error');
-        setError(data.message ?? 'Bridge reported an error.');
-      } else if (data.state === 'started' && statusRef.current === 'connecting') {
-        setStatusBoth('streaming');
-      } else if (data.state === 'idle' && statusRef.current === 'streaming') {
-        // Following was stopped on the bridge side (another client, or its own shutdown).
-        setStatusBoth('stopped');
-      }
-    });
-
-    es.onerror = () => {
-      if (statusRef.current === 'connecting') {
-        setStatusBoth('error');
-        setError(`Lost or failed connection to the ipae-proxy bridge at ${BRIDGE_URL}. Is it running? Start it with: npm run bridge`);
-        disconnect();
-      }
-      // While streaming, EventSource reconnects on its own and resumes from Last-Event-ID.
-    };
   }, [disconnect, pushLine, resetSources, scheduleFlush, sourceFor]);
 
   const stop = useCallback(async () => {
     disconnect();
-    try {
-      await fetch(`${BRIDGE_URL}/stop`, { method: 'POST' });
-    } catch {
-      // Bridge unreachable — nothing left to stop.
-    }
+    await transportRef.current?.stop();
     setStatusBoth('stopped');
   }, [disconnect]);
 
@@ -328,7 +305,7 @@ export function useIpaeLive(): IpaeLive {
 
   const close = useCallback(() => {
     disconnect();
-    void fetch(`${BRIDGE_URL}/stop`, { method: 'POST' }).catch(() => undefined);
+    void transportRef.current?.stop();
     resetSources();
     setError('');
     setStatusBoth('idle');
@@ -340,7 +317,7 @@ export function useIpaeLive(): IpaeLive {
     files,
     counts,
     visible: status !== 'idle',
-    bridgeUrl: BRIDGE_URL,
+    bridgeUrl: bridgeLabel,
     start,
     stop,
     toggle,

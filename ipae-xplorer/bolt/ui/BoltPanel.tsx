@@ -92,7 +92,7 @@ export function BoltPanel() {
             </button>
           )}
           <span className="text-[11px] text-[#6b7290] flex items-center gap-1" title="The events stream through the app's live mode, like the real bridge">
-            <Radio className="w-3 h-3" /> {bench.base}
+            <Radio className="w-3 h-3" /> {bench.label}
           </span>
         </div>
 

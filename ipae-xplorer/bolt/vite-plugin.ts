@@ -5,9 +5,10 @@
  * bench — no Python, no card, no reader, no network: everything bolt.new's
  * WebContainer cannot provide.
  *
- * When active, the plugin points the app at the API (VITE_IPAE_BRIDGE_URL =
- * /__ipae, unless the environment sets it) and marks the build
- * (VITE_IPAE_SIM = 1) so main.tsx mounts the control panel.
+ * When active, the plugin marks the build (VITE_IPAE_SIM = 1) so main.tsx
+ * mounts the control panel and installs the in-page bench, which the app
+ * uses by default (VITE_IPAE_BRIDGE_URL = browser); set
+ * VITE_IPAE_BRIDGE_URL=/__ipae to go through this API instead.
  *
  * Active when: `vite --mode sim` (npm run dev:sim), or IPAE_SIM=1, or the
  * process runs inside a WebContainer (bolt.new, StackBlitz). IPAE_SIM=0
@@ -61,9 +62,14 @@ export function ipaeSimPlugin(options: IpaeSimPluginOptions = {}): Plugin {
       if (!enabled) return {};
       return {
         define: {
-          'import.meta.env.VITE_IPAE_BRIDGE_URL': JSON.stringify(process.env.VITE_IPAE_BRIDGE_URL ?? base),
+          // The bench in the page by default (no server needed, works from any static host);
+          // VITE_IPAE_BRIDGE_URL=/__ipae picks the API of this plugin instead.
+          'import.meta.env.VITE_IPAE_BRIDGE_URL': JSON.stringify(process.env.VITE_IPAE_BRIDGE_URL ?? 'browser'),
           'import.meta.env.VITE_IPAE_SIM': JSON.stringify('1'),
         },
+        // A WebContainer (bolt.new, StackBlitz) reaches the dev server through its own host name.
+        server: { host: true, allowedHosts: true },
+        preview: { host: true, allowedHosts: true },
       };
     },
     configureServer(server) {

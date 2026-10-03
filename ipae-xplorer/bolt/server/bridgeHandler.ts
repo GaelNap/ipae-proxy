@@ -4,30 +4,17 @@
  * GET /stream with the same SSE events, so the app's live mode works
  * unchanged) plus what the control panel needs: GET/POST /config, POST
  * /control, GET /notes. Mounted by the Vite plugin under /__ipae, or by any
- * Node HTTP server.
- *
- * Where the bridge follows the log files of a bench it spawned, this handler
- * runs the bench itself: /start creates a VirtualBench with the current
- * configuration, its lines become `line` events, /stop ends the run (the
- * modem logs its shutdown, the proxy its `closed`), a sample scenario ends
- * by itself and the stream says `exited`.
+ * Node HTTP server. The work is done by the BenchController of sim/; this
+ * module only speaks HTTP and Server-Sent Events.
  */
 
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { VirtualBench, type BenchAction, type BenchFile, type BenchStatus } from '../sim/bench';
-import { defaultConfig, mergeConfig, validateConfig, type BenchConfig } from '../sim/config';
-import { LIVE_SETTING_PATHS } from '../sim/bench';
+import type { BenchAction } from '../sim/bench';
+import type { BenchConfig } from '../sim/config';
+import { BenchController, type BenchNote } from '../sim/controller';
 
-const BACKLOG_MAX = 200000;
-const NOTES_MAX = 300;
 const PING_MS = 15000;
 const BODY_LIMIT = 64 * 1024;
-
-interface BacklogEntry {
-  id: number;
-  event: string;
-  data: unknown;
-}
 
 export interface BridgeHandlerOptions {
   /** The configuration the first run starts with. */
@@ -40,6 +27,7 @@ export type BridgeHandler = (req: IncomingMessage, res: ServerResponse) => void;
 
 export interface BridgeHandle {
   handler: BridgeHandler;
+  controller: BenchController;
   /** Stops the bench and the ping timer (the dev server closes). */
   close(): void;
 }
@@ -79,97 +67,8 @@ function sse(res: ServerResponse, event: string, data: unknown, id?: number): vo
 
 export function createBridgeHandler(options: BridgeHandlerOptions = {}): BridgeHandle {
   const log = options.log ?? ((message: string) => console.log(`[ipae-sim] ${message}`));
-  let config: BenchConfig = mergeConfig(defaultConfig(), options.config ?? {});
-  let bench: VirtualBench | null = null;
-  let runs = 0;
+  const controller = new BenchController({ config: options.config, log });
   const clients = new Set<ServerResponse>();
-  const backlog: BacklogEntry[] = [];
-  let backlogDropped = 0;
-  let eventSeq = 0;
-  const notes: { at: number; text: string }[] = [];
-  let files: BenchFile[] = [];
-
-  const broadcast = (event: string, data: unknown): void => {
-    for (const res of clients) sse(res, event, data);
-  };
-
-  const emit = (event: string, data: unknown): void => {
-    const entry: BacklogEntry = { id: ++eventSeq, event, data };
-    backlog.push(entry);
-    if (backlog.length > BACKLOG_MAX) {
-      backlog.shift();
-      backlogDropped++;
-    }
-    for (const res of clients) sse(res, event, data, entry.id);
-  };
-
-  const addNote = (text: string): void => {
-    notes.push({ at: Date.now(), text });
-    if (notes.length > NOTES_MAX) notes.shift();
-    broadcast('note', { text });
-  };
-
-  const following = (): boolean => bench !== null && (bench.state === 'running' || bench.state === 'stopping');
-
-  const statusPayload = () => ({
-    following: following(),
-    spawned: following(),
-    spawn: true,
-    pid: bench ? 1 : null,
-    logsDir: 'virtual://ipae-xplorer/bolt (in-memory bench, nothing is written to disk)',
-    port: null,
-    clients: clients.size,
-    backlog: backlog.length,
-    dropped: backlogDropped,
-    files: files.map(f => ({ source: f.source, path: f.path, file: f.file, format: f.format, lines: bench?.status().lines[f.source] ?? 0 })),
-    runs,
-    bench: bench ? bench.status() : null,
-    live_settings: LIVE_SETTING_PATHS,
-  });
-
-  function startBench(): { already: boolean } {
-    if (following()) return { already: true };
-    backlog.length = 0;
-    backlogDropped = 0;
-    files = [];
-    notes.length = 0;
-    runs++;
-    const run = runs;
-    const current = bench;
-    if (current && current.state !== 'exited') void current.stopRun();
-    log(`run ${run}: scenario ${config.scenario}, speed x${config.speed}, tls_mode ${config.proxy.tls_mode}, log level ${config.log_level}`);
-    const started = new VirtualBench(structuredClone(config), {
-      onFile: file => {
-        files.push(file);
-        emit('file', { source: file.source, path: file.path, file: file.file, format: file.format });
-      },
-      onLine: line => emit('line', { source: line.source, file: line.file, line: line.line }),
-      onNote: text => addNote(text),
-      onExit: code => {
-        log(`run ${run}: bench exited (code ${code})`);
-        if (bench !== started) return;
-        broadcast('status', {
-          state: 'exited',
-          code,
-          message: config.scenario === 'sample' ? 'The virtual bench completed the sample scenario (exit code 0). Start it again from the control panel or the Live button.' : undefined,
-          ...statusPayload(),
-        });
-        broadcast('status', { state: 'idle', ...statusPayload() });
-      },
-    });
-    bench = started;
-    started.start();
-    broadcast('status', { state: 'started', message: `virtual bench started (run ${run})`, ...statusPayload() });
-    return { already: false };
-  }
-
-  async function stopBench(): Promise<boolean> {
-    if (!bench || bench.state === 'exited') return false;
-    const stopping = bench;
-    log('stopping the bench');
-    await stopping.stopRun();
-    return true;
-  }
 
   const handler: BridgeHandler = (req, res) => {
     if (req.method === 'OPTIONS') {
@@ -182,8 +81,9 @@ export function createBridgeHandler(options: BridgeHandlerOptions = {}): BridgeH
 
     if (req.method === 'POST' && path === '/start') {
       try {
-        const { already } = startBench();
-        json(res, 200, { following: true, already, spawned: true, pid: 1, logsDir: statusPayload().logsDir, files: statusPayload().files });
+        const { already } = controller.start();
+        const status = controller.status();
+        json(res, 200, { following: true, already, spawned: true, pid: 1, logsDir: status.logsDir, files: status.files });
       } catch (err) {
         json(res, 500, { error: (err as Error).message });
       }
@@ -191,24 +91,24 @@ export function createBridgeHandler(options: BridgeHandlerOptions = {}): BridgeH
     }
 
     if (req.method === 'POST' && path === '/stop') {
-      const wasRunning = following();
-      void stopBench();
+      const wasRunning = controller.following();
+      void controller.stop();
       json(res, 200, { stopped: wasRunning, spawned: wasRunning });
       return;
     }
 
     if (req.method === 'GET' && path === '/status') {
-      json(res, 200, statusPayload());
+      json(res, 200, controller.status());
       return;
     }
 
     if (req.method === 'GET' && path === '/notes') {
-      json(res, 200, { notes });
+      json(res, 200, { notes: controller.notesList satisfies BenchNote[] });
       return;
     }
 
     if (req.method === 'GET' && path === '/config') {
-      json(res, 200, { config, live_settings: LIVE_SETTING_PATHS, running: following() });
+      json(res, 200, controller.getConfig());
       return;
     }
 
@@ -222,25 +122,12 @@ export function createBridgeHandler(options: BridgeHandlerOptions = {}): BridgeH
             json(res, 400, { error: 'the body must be a JSON object' });
             return;
           }
-          const merged = mergeConfig(config, patch);
-          const problems = validateConfig(merged);
-          if (problems.length > 0) {
-            json(res, 400, { error: problems.join('; '), problems });
+          const result = controller.setConfig(patch);
+          if (!result.ok) {
+            json(res, 400, { error: result.error, problems: result.problems });
             return;
           }
-          config = merged;
-          // What the running bench can take now, it takes now.
-          const applied: string[] = [];
-          if (bench && following()) {
-            for (const [section, values] of Object.entries(patch)) {
-              if (!values || typeof values !== 'object') continue;
-              for (const [key, value] of Object.entries(values as Record<string, unknown>)) {
-                const settingPath = `${section}.${key}`;
-                if (LIVE_SETTING_PATHS.includes(settingPath) && bench.control({ action: 'set', path: settingPath, value }).ok) applied.push(settingPath);
-              }
-            }
-          }
-          json(res, 200, { config, applied, running: following() });
+          json(res, 200, { config: result.config, applied: result.applied, running: result.running });
         },
         err => json(res, 400, { error: (err as Error).message })
       );
@@ -257,17 +144,11 @@ export function createBridgeHandler(options: BridgeHandlerOptions = {}): BridgeH
             json(res, 400, { ok: false, message: 'the body must be a JSON action' });
             return;
           }
-          if (!bench) {
+          if (!controller.bench) {
             json(res, 409, { ok: false, message: 'the bench is not running' });
             return;
           }
-          const result = bench.control(action);
-          // A setting changed on the running bench is also the setting of the next run.
-          if (result.ok && action.action === 'set') {
-            const [section, key] = action.path.split('.');
-            config = mergeConfig(config, { [section]: { [key]: action.value } } as Partial<Record<keyof BenchConfig, unknown>>);
-          }
-          addNote(`panel ${action.action}: ${result.message}`);
+          const result = controller.control(action);
           json(res, result.ok ? 200 : 400, result);
         },
         err => json(res, 400, { ok: false, message: (err as Error).message })
@@ -284,17 +165,26 @@ export function createBridgeHandler(options: BridgeHandlerOptions = {}): BridgeH
         'X-Accel-Buffering': 'no',
       });
       res.write('retry: 2000\n\n');
-      sse(res, 'status', { state: following() ? 'started' : 'idle', ...statusPayload() });
+      sse(res, 'status', { state: controller.following() ? 'started' : 'idle', ...controller.status() });
+      // A fresh client gets the whole backlog; a reconnecting one only what it missed.
       const lastId = Number(req.headers['last-event-id'] ?? url.searchParams.get('lastEventId') ?? 0) || 0;
-      for (const entry of backlog) if (entry.id > lastId) sse(res, entry.event, entry.data, entry.id);
+      for (const entry of controller.eventsAfter(lastId)) sse(res, entry.event, entry.data, entry.id);
       clients.add(res);
-      req.on('close', () => clients.delete(res));
+      const unsubscribe = controller.subscribe({
+        onEvent: entry => sse(res, entry.event, entry.data, entry.id),
+        onStatus: status => sse(res, 'status', status),
+        onNote: note => sse(res, 'note', { text: note.text }),
+      });
+      req.on('close', () => {
+        clients.delete(res);
+        unsubscribe();
+      });
       return;
     }
 
     if (req.method === 'GET' && path === '/') {
       res.writeHead(200, { ...CORS, 'Content-Type': 'text/plain' });
-      const status: BenchStatus | null = bench ? bench.status() : null;
+      const status = controller.bench?.status() ?? null;
       res.end(
         [
           'ipae-terminal-proxy virtual bench (ipae-xplorer/bolt)',
@@ -316,11 +206,12 @@ export function createBridgeHandler(options: BridgeHandlerOptions = {}): BridgeH
 
   return {
     handler,
+    controller,
     close() {
       clearInterval(ping);
       for (const res of clients) res.end();
       clients.clear();
-      void stopBench();
+      controller.close();
     },
   };
 }

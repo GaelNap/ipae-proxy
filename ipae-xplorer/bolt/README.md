@@ -15,30 +15,62 @@ steer from the page.
 
 ![The control panel over the Proxy tab](../docs/screenshots/bolt-virtual-bench.png)
 
-## Open it in bolt.new
+## Three ways to use it, none needs Python, a card or a build
+
+**1. In bolt.new (or StackBlitz).** Import the branch that holds the app and
+the addon — the repository's `main` branch only holds the Python package, so
+the plain repository URL shows nothing:
 
 ```
-https://bolt.new/~/github.com/GaelNap/ipae-proxy
+https://bolt.new/~/github.com/GaelNap/ipae-proxy/tree/claude/serene-maxwell-hlz4by
+https://stackblitz.com/github/GaelNap/ipae-proxy/tree/claude/serene-maxwell-hlz4by
 ```
 
-The repository root carries a small `package.json` whose `npm install`
-installs `ipae-xplorer/` and whose `npm run dev` starts it in sim mode. In
-bolt.new's terminal (or let its assistant do it — `.bolt/prompt` tells it
-how):
+(Once the branch is merged into `main`, `https://bolt.new/~/github.com/GaelNap/ipae-proxy`
+works too.) The repository root carries a small `package.json` whose
+`npm install` installs `ipae-xplorer/` and whose `npm run dev` starts it in
+sim mode; `.bolt/prompt` tells bolt's assistant exactly that. In the terminal:
 
 ```
 npm install
 npm run dev
 ```
 
-Then, in the preview: click **Start the bench + live view** in the *Virtual
-bench* drawer (bottom-left), or **Live (bridge)** in the right panel. The
-events of the simulated run stream into the tabs as they happen.
+If bolt's assistant prefers to work from `ipae-xplorer/` directly:
+`cd ipae-xplorer && npm install && npm run dev:sim`. Then, in the preview,
+click **Start the bench + live view** in the *Virtual bench* drawer
+(bottom-left), or **Live (bridge)** in the right panel.
 
-On your own machine the same thing is `cd ipae-xplorer && npm install && npm
-run dev:sim` (the plugin is also on when `IPAE_SIM=1` is set, and off with
+**2. As a static site — GitHub Pages or any web server.** A sim build
+(`npx vite build --mode sim`) is a folder of static files with the bench
+*inside the page*: load real logs with the file picker, or play with the
+simulated bench, with no server behind it. `.github/workflows/pages.yml`
+publishes it to `https://<owner>.github.io/ipae-proxy/` on every push to
+`main` once Pages is set to "GitHub Actions" in the repository settings
+(Settings → Pages → Build and deployment → Source). Any static host works the
+same way:
+
+```
+cd ipae-xplorer
+npm install
+npx vite build --mode sim --base ./      # dist/ is self-contained
+npx vite preview --mode sim              # or copy dist/ to any web server
+```
+
+**3. On a machine with Node.** `cd ipae-xplorer && npm install && npm run
+dev:sim` (the plugin is also on with `IPAE_SIM=1`, and off with
 `IPAE_SIM=0`); `npm run dev` without `:sim` keeps the app as it was, with the
-real bridge on 127.0.0.1:8734.
+real bridge on 127.0.0.1:8734 and the Python bench.
+
+### Where the bench runs
+
+A sim build carries the bench in the page (`VITE_IPAE_BRIDGE_URL = browser`,
+`bolt/browser/`): the modem, the proxy, the card and the eIM run on the
+page's event loop and the app's live mode subscribes to them directly. The
+Vite plugin also serves the same bench behind the bridge's HTTP API under
+`/__ipae` (handy from a terminal, see below); `VITE_IPAE_BRIDGE_URL=/__ipae`
+at build or dev time makes the app use that instead. When the URL named does
+not answer, the app falls back to the in-page bench.
 
 ## What runs
 
@@ -52,8 +84,10 @@ real bridge on 127.0.0.1:8734.
 | TLS | `sim/tls.ts`, `sim/certs.ts`, `sim/pki.ts` | **structurally real, cryptographically a toy** — see below |
 | logging | `sim/log.ts` | `logging_setup.py` byte for byte: the JSON line and the `key=value` line, the session ids renewed at every card connection, the APDU sequence, the bytes at DEBUG and the hashes at INFO, one run folder per process (`logs/modem_<date>_<time>_<pid>/modem.jsonl`) |
 | bench | `sim/bench.ts` | wires them like `ipae-terminal-proxy run` does (a supervisor log too), runs a scenario, applies the actions |
-| API | `server/bridgeHandler.ts` | the endpoints of `local-bridge/ipae-proxy-bridge.mjs` (`POST /start`, `POST /stop`, `GET /status`, `GET /stream` with the same `status` / `file` / `line` events and ids) plus `GET|POST /config`, `POST /control`, `GET /notes` |
-| plugin | `vite-plugin.ts` | mounts the API under `/__ipae` on the dev and preview servers and points the app at it (`VITE_IPAE_BRIDGE_URL`, `VITE_IPAE_SIM`) |
+| controller | `sim/controller.ts` | what the bridge does: starts and stops runs, numbers the `file` / `line` events, keeps the notes, applies the actions, holds the configuration of the next run |
+| in-page bench | `browser/browserBench.ts` | the controller living in the browser tab, registered as the `browser` live transport of the app (`src/live/liveTransport.ts`) and as the control panel's API |
+| API | `server/bridgeHandler.ts` | the endpoints of `local-bridge/ipae-proxy-bridge.mjs` (`POST /start`, `POST /stop`, `GET /status`, `GET /stream` with the same `status` / `file` / `line` events and ids) plus `GET|POST /config`, `POST /control`, `GET /notes`, over the same controller |
+| plugin | `vite-plugin.ts` | marks the build (`VITE_IPAE_SIM`), chooses the bench (`VITE_IPAE_BRIDGE_URL`), mounts the API under `/__ipae` on the dev and preview servers, lets a WebContainer reach the server (`host`, `allowedHosts`) |
 | panel | `ui/BoltPanel.tsx`, `ui/useBoltBench.ts` | the drawer: start / stop, status, actions, settings, the notes of the card and of the eIM |
 
 The lines go through the app's own parser and analyzers exactly like the
@@ -116,7 +150,9 @@ idle polls before close_notify, the TAC interval and busy retry, the eIM's
 answer to `getEimPackage` (200 with `noEimPackageAvailable`, 500 with a JSON
 body, 404, or silence until the idle timeout) and its delay, the idle timeout.
 
-Everything the panel does is plain HTTP, usable from a terminal:
+Everything the panel does is plain HTTP when the app goes through the
+plugin's API (`VITE_IPAE_BRIDGE_URL=/__ipae npm run dev:sim`), usable from a
+terminal:
 
 ```
 curl -X POST http://localhost:5173/__ipae/start
@@ -143,3 +179,5 @@ are listed by `GET /status` as `live_settings`).
   `node tools/check-sim.mjs --write <dir>` which writes the sample run's six
   log files.
 - The `.bolt/` folders (prompt, ignore, config) only matter to bolt.new.
+- The page loads two fonts from Google Fonts; without Internet access the
+  browser falls back to system fonts, nothing else is fetched from outside.

@@ -1,11 +1,11 @@
 This folder is ipaeXplorer, a Vite + React + TypeScript web app that explores the logs of the IPAe terminal proxy (a Python eSIM IoT test bench in the parent folder of the repository).
 
-In bolt.new the Python bench cannot run (no Python, no PC/SC reader, no raw sockets). bolt/ is the addon for this environment: a Vite plugin that serves a simulated bench (the modem and proxy logic ported to TypeScript on an in-memory network, a scripted card, a fake eIM, a virtual TLS) under /__ipae, and a control panel in the page to start, stop and steer it.
+In bolt.new the Python bench cannot run (no Python, no PC/SC reader, no raw sockets). bolt/ is the addon for this environment: a simulated bench (the modem and proxy logic ported to TypeScript on an in-memory network, a scripted card, a fake eIM, a virtual TLS) that runs inside the page in sim mode (a Vite plugin also serves it under /__ipae), and a control panel in the page to start, stop and steer it.
 
 To run the app here:
   npm install
   npm run dev:sim    (the virtual bench is on; plain `npm run dev` also turns it on inside a WebContainer)
 
-Then in the preview click "Start the bench + live view" in the Virtual bench drawer (bottom-left). Read bolt/README.md before changing the simulation; keep the log formats of bolt/sim/log.ts identical to the Python bench's logging_setup.py, and run `npm run check:sim && npm run typecheck && npm run lint` after a change.
+Then in the preview click "Start the bench + live view" in the Virtual bench drawer (bottom-left). If the preview stays blank, open the dev server URL in a new tab and check the terminal: the app needs `--mode sim` (the scripts above pass it) and Node 18 or later. Read bolt/README.md before changing the simulation; keep the log formats of bolt/sim/log.ts identical to the Python bench's logging_setup.py, and run `npm run check:sim && npm run typecheck && npm run lint` after a change.
 
 Do not modify the sample logs (samples/) unless asked.

@@ -85,17 +85,18 @@ lines to the app (Server-Sent Events on `http://127.0.0.1:8734`). *Live
 (bridge)* in the app then shows the bench as it runs; with `--spawn` the
 bridge also launches `ipae-terminal-proxy run`. See `local-bridge/README.md`.
 
-## Virtual bench (bolt.new, or no card at hand)
+## Virtual bench (bolt.new, GitHub Pages, or no card at hand)
 
-`bolt/` is an addon that runs the bench **inside the app's dev server**: the
-modem and proxy logic ported to TypeScript on an in-memory network, a
-scripted card, a fake eIM and a virtual TLS, behind the same API as the local
-bridge. `npm run dev:sim` turns it on (as does opening the repository in
-bolt.new or StackBlitz, where the Python bench cannot run); the *Live
-(bridge)* button then streams a simulated run, and a *Virtual bench* drawer
-lets you steer it — trigger GetEIMPackage, send the card on a trip with or
-without SNI, pull the card out, take the eIM down, switch the proxy between
-mitm and relay. See [bolt/README.md](bolt/README.md).
+`bolt/` is an addon that runs the bench **inside the app**: the modem and
+proxy logic ported to TypeScript on an in-memory network, a scripted card, a
+fake eIM and a virtual TLS. `npm run dev:sim` turns it on (as does opening the
+repository's branch in bolt.new or StackBlitz, where the Python bench cannot
+run); the *Live (bridge)* button then streams a simulated run, and a *Virtual
+bench* drawer lets you steer it — trigger GetEIMPackage, send the card on a
+trip with or without SNI, pull the card out, take the eIM down, switch the
+proxy between mitm and relay. A sim build (`npx vite build --mode sim`) is a
+static site with the bench in the page, which `.github/workflows/pages.yml`
+publishes to GitHub Pages. See [bolt/README.md](bolt/README.md).
 
 ## Configuration files next to the application
 
