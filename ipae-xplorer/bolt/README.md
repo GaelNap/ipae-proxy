@@ -13,8 +13,6 @@ by the dev server itself, and the bench with a simulation that produces the
 same logs — every tab of the app then works on a run you can start, stop and
 steer from the page.
 
-![The control panel over the Proxy tab](../docs/screenshots/bolt-virtual-bench.png)
-
 ## Three ways to use it, none needs Python, a card or a build
 
 **1. In bolt.new (or StackBlitz).** The repository root is one Vite project:
@@ -22,32 +20,29 @@ the root `package.json` carries the app's dependencies (a copy of
 `ipae-xplorer/package.json`'s, kept in step by `tools/sync-root-package.mjs`)
 and the root `vite.config.ts` serves the app from `ipae-xplorer/` in sim
 mode. The import therefore works like any Vite template: `npm install`, then
-`npm run dev`, at the root. Two things about bolt's GitHub import:
+`npm run dev`, at the root. Import the repository itself — from bolt's
+GitHub menu, or with the URL:
 
-- it takes the repository's default branch unless the URL names one, and
-  `main` only holds the Python package;
+```
+https://bolt.new/~/github.com/GaelNap/ipae-proxy
+```
+
+Two facts about bolt's GitHub import shape the repository:
+
+- an import always starts on `main` (bolt's documentation: "When you create
+  or import a repository in Bolt, you'll start on the main branch"), so
+  `main` must hold the app — the branch URLs StackBlitz accepts
+  (`/tree/<branch>`) are not documented for bolt;
 - **it cannot load binary files** — a repository with PNG or PDF files fails
   with "Project Files Missing: some files in your project could not be
-  loaded" and the preview stays blank. The app's documentation
-  (`ipae-xplorer/docs/*.pdf`, the screenshots) is binary, so bolt needs a
-  branch without it: the `bolt` branch is the working branch minus
-  `ipae-xplorer/docs/*.pdf` and `ipae-xplorer/docs/screenshots/`.
-
-```
-https://bolt.new/~/github.com/GaelNap/ipae-proxy/tree/bolt
-```
+  loaded" and the preview stays blank. The PDF guides and the screenshots of
+  the app are therefore generated locally and ignored by git (see
+  `.gitignore`); keep images, PDFs and archives out of the repository.
 
 `.bolt/prompt` tells bolt's assistant to run `npm install` and `npm run dev`
 at the root. Then, in the preview, click **Start the bench + live view** in
 the *Virtual bench* drawer (bottom-left), or **Live (bridge)** in the right
-panel. The `bolt` branch is regenerated from the working branch with:
-
-```
-git checkout -B bolt <working branch>
-git rm -rq ipae-xplorer/docs/screenshots ipae-xplorer/docs/*.pdf
-git commit -m "bolt: the working branch without the binary docs (bolt.new cannot import them)"
-git push -f origin bolt
-```
+panel. Bolt commits its own edits back to the branch it imported.
 
 Vite answers 403 "Blocked request. This host is not allowed" to a host name
 it does not know, and the preview shows that as a blank page: the
@@ -55,11 +50,10 @@ WebContainer and bolt host names are allowed in both `vite.config.ts`
 files. If the preview is still blank, open the preview URL in a new browser
 tab and read the dev server's terminal.
 
-**In StackBlitz** (it loads binaries, so any branch works), open the
-repository straight from GitHub:
+**In StackBlitz**, open the repository straight from GitHub:
 
 ```
-https://stackblitz.com/github/GaelNap/ipae-proxy/tree/bolt
+https://stackblitz.com/github/GaelNap/ipae-proxy
 ```
 
 The root `.stackblitzrc` makes StackBlitz run `npm install` and `npm run

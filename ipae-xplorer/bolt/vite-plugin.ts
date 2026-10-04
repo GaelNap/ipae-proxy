@@ -14,6 +14,11 @@
  * process runs inside a WebContainer (bolt.new, StackBlitz). IPAE_SIM=0
  * forces it off. Outside those cases the app behaves as before, with the
  * real bridge on 127.0.0.1:8734.
+ *
+ * The preview host names of bolt.new / StackBlitz are allowed in the two
+ * vite.config.ts files (server.allowedHosts), not here: a value returned by
+ * a plugin's config() hook is merged into that array, where `true` loses its
+ * meaning.
  */
 
 import type { Plugin } from 'vite';
@@ -72,9 +77,6 @@ export function ipaeSimPlugin(options: IpaeSimPluginOptions = {}): Plugin {
           'import.meta.env.VITE_IPAE_BRIDGE_URL': JSON.stringify(process.env.VITE_IPAE_BRIDGE_URL ?? 'browser'),
           'import.meta.env.VITE_IPAE_SIM': JSON.stringify('1'),
         },
-        // A WebContainer (bolt.new, StackBlitz) reaches the dev server through its own host name.
-        server: { host: true, allowedHosts: true },
-        preview: { host: true, allowedHosts: true },
       };
     },
     configureServer(server) {

@@ -7,3 +7,8 @@ __pycache__/
 logs/
 node_modules/
 .env
+
+# bolt.new cannot import binary files: the PDF guides and the screenshots are generated
+# (ipae-xplorer/tools/html-to-pdf.mjs, tools/screenshot-tabs.mjs), never committed
+ipae-xplorer/docs/*.pdf
+ipae-xplorer/docs/screenshots/

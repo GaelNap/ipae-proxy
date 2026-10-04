@@ -1,3 +1,5 @@
+node_modules
+dist
 ipae-xplorer/node_modules
 ipae-xplorer/dist
 ipae-xplorer/docs/*.pdf

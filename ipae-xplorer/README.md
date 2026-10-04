@@ -22,9 +22,13 @@ npm run check:sim    # run the virtual bench headless through the analyzers, ass
 npm run check:root   # the repository root's package.json mirrors this one (bolt.new / StackBlitz import)
 ```
 
-The two guides are in `docs/`: **step-by-step-guide.pdf** (from launching
-the bench to reading its logs in the app) and **code-explained.pdf** (what
-every file of the bench and of the app is for). `DESIGN.md` is the
+The two guides are in `docs/`: **step-by-step-guide.html** (from launching
+the bench to reading its logs in the app) and **code-explained.html** (what
+every file of the bench and of the app is for); `node tools/html-to-pdf.mjs`
+renders them to PDF and `node tools/screenshot-tabs.mjs` takes the tab
+screenshots into `docs/screenshots/`, both left out of the repository because
+bolt.new's importer cannot load binary files.
+`DESIGN.md` is the
 specification the code was written against.
 
 ## Loading logs
