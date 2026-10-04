@@ -33,8 +33,13 @@ export interface IpaeSimPluginOptions {
 export function isWebContainer(): boolean {
   const versions = process.versions as Record<string, string | undefined>;
   if (typeof versions.webcontainer === 'string') return true;
-  const shell = process.env.SHELL ?? '';
-  return shell.endsWith('/jsh') || shell === 'jsh';
+  const env = process.env;
+  const shell = env.SHELL ?? '';
+  if (shell.endsWith('/jsh') || shell === 'jsh') return true;
+  const agent = `${env.npm_config_user_agent ?? ''} ${env.npm_execpath ?? ''}`.toLowerCase();
+  if (agent.includes('webcontainer') || agent.includes('stackblitz')) return true;
+  if (env.WEBCONTAINER !== undefined || env.STACKBLITZ !== undefined || env.STACKBLITZ_ENV !== undefined) return true;
+  return (env.HOME ?? '') === '/home/projects' || (env.HOSTNAME ?? '').includes('webcontainer');
 }
 
 export function shouldEnable(mode: string): boolean {

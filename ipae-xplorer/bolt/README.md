@@ -36,6 +36,13 @@ npm install
 npm run dev
 ```
 
+Vite answers 403 "Blocked request. This host is not allowed" to a host name
+it does not know, and bolt's preview shows that as a blank page: the
+WebContainer and bolt host names are allowed in `vite.config.ts` whatever the
+mode, so a plain `npm run dev` works there too. If the preview is still
+blank, open the preview URL in a new browser tab and read the dev server's
+terminal: a 403 names the host to add to `server.allowedHosts`.
+
 If bolt's assistant prefers to work from `ipae-xplorer/` directly:
 `cd ipae-xplorer && npm install && npm run dev:sim`. Then, in the preview,
 click **Start the bench + live view** in the *Virtual bench* drawer
