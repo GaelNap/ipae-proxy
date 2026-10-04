@@ -30,8 +30,30 @@ same tree minus `ipae-xplorer/docs/*.pdf` and `ipae-xplorer/docs/screenshots/`:
 https://bolt.new/~/github.com/GaelNap/ipae-proxy/tree/bolt
 ```
 
-(StackBlitz loads binaries, so any branch works there:
-`https://stackblitz.com/github/GaelNap/ipae-proxy/tree/<branch>`.)
+**In StackBlitz** (it loads binaries, so any branch works), open the
+repository, or just the app's folder, straight from GitHub:
+
+```
+https://stackblitz.com/github/GaelNap/ipae-proxy/tree/bolt
+https://stackblitz.com/github/GaelNap/ipae-proxy/tree/bolt/ipae-xplorer
+```
+
+The `.stackblitzrc` files (repository root and `ipae-xplorer/`) make
+StackBlitz run `npm install` and the dev server in sim mode on its own; the
+preview pane opens when Vite reports its port. Done by hand in the terminal
+of the editor (⌃` or Terminal → New Terminal):
+
+```
+cd ipae-xplorer            # when the whole repository was opened
+npm install
+npm run dev:sim
+```
+
+The preview appears to the right of the editor; a closed preview comes back
+from the **Ports** panel (the address bar's port icon, choose 5173) or by
+opening the URL Vite prints (`https://…-5173.…webcontainer-api.io`) in a new
+tab. A fork of the project (**Fork** in the top bar) keeps your changes
+under your StackBlitz account.
 
 The `bolt` branch is regenerated from the working branch with:
 
