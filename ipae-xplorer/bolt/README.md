@@ -17,17 +17,30 @@ steer from the page.
 
 ## Three ways to use it, none needs Python, a card or a build
 
-**1. In bolt.new (or StackBlitz).** Import the branch that holds the app and
-the addon — the repository's `main` branch only holds the Python package, so
-the plain repository URL shows nothing:
+**1. In bolt.new (or StackBlitz).** Two things about bolt's GitHub import:
+it takes the repository's default branch unless the URL names one, and the
+repository's `main` only holds the Python package; and **it cannot load
+binary files** — a repository with PNG or PDF files fails with "Project Files
+Missing: some files in your project could not be loaded" and the preview stays
+blank. The documentation of the app (`ipae-xplorer/docs/*.pdf`, the screenshots)
+is binary, so bolt needs a branch without it. The `bolt` branch is that: the
+same tree minus `ipae-xplorer/docs/*.pdf` and `ipae-xplorer/docs/screenshots/`:
 
 ```
-https://bolt.new/~/github.com/GaelNap/ipae-proxy/tree/claude/serene-maxwell-hlz4by
-https://stackblitz.com/github/GaelNap/ipae-proxy/tree/claude/serene-maxwell-hlz4by
+https://bolt.new/~/github.com/GaelNap/ipae-proxy/tree/bolt
 ```
 
-(Once the branch is merged into `main`, `https://bolt.new/~/github.com/GaelNap/ipae-proxy`
-works too.) The repository root carries a small `package.json` whose
+(StackBlitz loads binaries, so any branch works there:
+`https://stackblitz.com/github/GaelNap/ipae-proxy/tree/<branch>`.)
+
+The `bolt` branch is regenerated from the working branch with:
+
+```
+git checkout -B bolt <working branch>
+git rm -rq ipae-xplorer/docs/screenshots ipae-xplorer/docs/*.pdf
+git commit -m "bolt: the working branch without the binary docs (bolt.new cannot import them)"
+git push -f origin bolt
+``` The repository root carries a small `package.json` whose
 `npm install` installs `ipae-xplorer/` and whose `npm run dev` starts it in
 sim mode; `.bolt/prompt` tells bolt's assistant exactly that. In the terminal:
 
