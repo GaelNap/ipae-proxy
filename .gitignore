@@ -6,3 +6,4 @@ __pycache__/
 # bench output
 logs/
 node_modules/
+.env
