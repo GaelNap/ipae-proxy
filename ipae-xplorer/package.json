@@ -13,7 +13,9 @@
     "typecheck": "tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.node.json",
     "bridge": "node local-bridge/ipae-proxy-bridge.mjs",
     "check:samples": "node tools/check-samples.mjs",
-    "check:sim": "node tools/check-sim.mjs"
+    "check:sim": "node tools/check-sim.mjs",
+    "check:root": "node tools/sync-root-package.mjs --check",
+    "sync:root": "node tools/sync-root-package.mjs"
   },
   "dependencies": {
     "html-to-image": "^1.11.13",

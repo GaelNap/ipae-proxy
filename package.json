@@ -1,14 +1,36 @@
 {
-  "name": "ipae-proxy-workspace",
+  "name": "ipae-proxy",
   "private": true,
-  "description": "Opens the repository in bolt.new / StackBlitz: installs and runs ipae-xplorer with its virtual bench (see ipae-xplorer/bolt/README.md). The bench itself is the Python package ipae_terminal_proxy.",
+  "type": "module",
+  "description": "The repository as one Vite project, for bolt.new / StackBlitz: `npm install` then `npm run dev` serves ipae-xplorer (the log explorer web app) with its virtual bench (ipae-xplorer/bolt). The dependencies mirror ipae-xplorer/package.json (npm run sync:root there). The bench itself is the Python package ipae_terminal_proxy.",
   "scripts": {
-    "postinstall": "npm --prefix ipae-xplorer install --no-audit --no-fund",
-    "dev": "npm --prefix ipae-xplorer run dev:sim",
-    "build": "npm --prefix ipae-xplorer run build",
-    "preview": "npm --prefix ipae-xplorer run preview:sim",
-    "check": "npm --prefix ipae-xplorer run check:sim",
-    "typecheck": "npm --prefix ipae-xplorer run typecheck",
-    "lint": "npm --prefix ipae-xplorer run lint"
+    "dev": "vite --mode sim",
+    "build": "vite build --mode sim",
+    "preview": "vite preview --mode sim",
+    "check": "node ipae-xplorer/tools/check-sim.mjs && node ipae-xplorer/tools/sync-root-package.mjs --check",
+    "typecheck": "tsc --noEmit -p ipae-xplorer/tsconfig.app.json && tsc --noEmit -p ipae-xplorer/tsconfig.node.json"
+  },
+  "dependencies": {
+    "html-to-image": "^1.11.13",
+    "lucide-react": "^0.344.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.9.1",
+    "@types/node": "^20.19.43",
+    "@types/react": "^18.3.5",
+    "@types/react-dom": "^18.3.0",
+    "@vitejs/plugin-react": "^4.3.1",
+    "autoprefixer": "^10.4.18",
+    "eslint": "^9.9.1",
+    "eslint-plugin-react-hooks": "^5.1.0-rc.0",
+    "eslint-plugin-react-refresh": "^0.4.11",
+    "globals": "^15.9.0",
+    "postcss": "^8.4.35",
+    "tailwindcss": "^3.4.1",
+    "typescript": "^5.5.3",
+    "typescript-eslint": "^8.3.0",
+    "vite": "^5.4.2"
   }
 }

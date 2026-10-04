@@ -1,11 +1,13 @@
-This repository is the IPAe terminal proxy (a Python eSIM IoT test bench) and, in ipae-xplorer/, a Vite + React + TypeScript web app that explores its logs.
+This repository is the IPAe terminal proxy (a Python eSIM IoT test bench, ipae_terminal_proxy/) and, in ipae-xplorer/, a Vite + React + TypeScript web app that explores its logs.
 
-In bolt.new the Python bench cannot run (no Python, no PC/SC reader, no raw sockets). ipae-xplorer/bolt/ is the addon for this environment: a simulated bench (the modem and proxy logic ported to TypeScript on an in-memory network, a scripted card, a fake eIM, a virtual TLS) that runs inside the page in sim mode (a Vite plugin also serves it under /__ipae), and a control panel in the page to start, stop and steer it.
+The repository root is set up as ONE Vite project: the root package.json carries the app's dependencies and the root vite.config.ts serves the app from ipae-xplorer/ with its virtual bench (ipae-xplorer/bolt: the modem and proxy logic ported to TypeScript on an in-memory network, a scripted card, a fake eIM, a virtual TLS, running inside the page). The Python bench cannot run here (no Python, no PC/SC reader, no raw sockets); the virtual bench replaces it.
 
-To run the app here:
-  npm install        (installs ipae-xplorer/ through the root package.json)
-  npm run dev        (starts the app in sim mode: the virtual bench is on)
+To run the app, at the repository root:
+  npm install
+  npm run dev
 
-Then in the preview click "Start the bench + live view" in the Virtual bench drawer (bottom-left). If the preview stays blank, open the dev server URL in a new tab and check the terminal: the app needs `--mode sim` (the scripts above pass it) and Node 18 or later. Read ipae-xplorer/bolt/README.md before changing the simulation; keep the log formats of ipae-xplorer/bolt/sim/log.ts identical to ipae_terminal_proxy/logging_setup.py, and run `cd ipae-xplorer && npm run check:sim && npm run typecheck && npm run lint` after a change.
+Then, in the preview, click "Start the bench + live view" in the Virtual bench drawer (bottom-left), or "Live (bridge)" in the right panel. Do not cd into ipae-xplorer to install or run: the root is the project. If the preview is blank, read the dev server terminal: a 403 "Blocked request" names a host to add to server.allowedHosts in vite.config.ts.
+
+Before changing the simulation read ipae-xplorer/bolt/README.md; keep the log formats of ipae-xplorer/bolt/sim/log.ts identical to ipae_terminal_proxy/logging_setup.py; after a change run `npm run check` and `npm run typecheck` at the root. When you change dependencies, change ipae-xplorer/package.json and run `node ipae-xplorer/tools/sync-root-package.mjs`, then `npm install` at the root.
 
 Do not modify the Python package (ipae_terminal_proxy/) or the sample logs (ipae-xplorer/samples/) unless asked.

@@ -17,80 +17,65 @@ steer from the page.
 
 ## Three ways to use it, none needs Python, a card or a build
 
-**1. In bolt.new (or StackBlitz).** Two things about bolt's GitHub import:
-it takes the repository's default branch unless the URL names one, and the
-repository's `main` only holds the Python package; and **it cannot load
-binary files** — a repository with PNG or PDF files fails with "Project Files
-Missing: some files in your project could not be loaded" and the preview stays
-blank. The documentation of the app (`ipae-xplorer/docs/*.pdf`, the screenshots)
-is binary, so bolt needs a branch without it. The `bolt` branch is that: the
-same tree minus `ipae-xplorer/docs/*.pdf` and `ipae-xplorer/docs/screenshots/`:
+**1. In bolt.new (or StackBlitz).** The repository root is one Vite project:
+the root `package.json` carries the app's dependencies (a copy of
+`ipae-xplorer/package.json`'s, kept in step by `tools/sync-root-package.mjs`)
+and the root `vite.config.ts` serves the app from `ipae-xplorer/` in sim
+mode. The import therefore works like any Vite template: `npm install`, then
+`npm run dev`, at the root. Two things about bolt's GitHub import:
+
+- it takes the repository's default branch unless the URL names one, and
+  `main` only holds the Python package;
+- **it cannot load binary files** — a repository with PNG or PDF files fails
+  with "Project Files Missing: some files in your project could not be
+  loaded" and the preview stays blank. The app's documentation
+  (`ipae-xplorer/docs/*.pdf`, the screenshots) is binary, so bolt needs a
+  branch without it: the `bolt` branch is the working branch minus
+  `ipae-xplorer/docs/*.pdf` and `ipae-xplorer/docs/screenshots/`.
 
 ```
 https://bolt.new/~/github.com/GaelNap/ipae-proxy/tree/bolt
 ```
 
-**In StackBlitz** (it loads binaries, so any branch works), open the
-repository, or just the app's folder, straight from GitHub:
-
-```
-https://stackblitz.com/github/GaelNap/ipae-proxy/tree/bolt
-https://stackblitz.com/github/GaelNap/ipae-proxy/tree/bolt/ipae-xplorer
-```
-
-The `.stackblitzrc` files (repository root and `ipae-xplorer/`) make
-StackBlitz run `npm install` and the dev server in sim mode on its own; the
-preview pane opens when Vite reports its port. Done by hand in the terminal
-of the editor (⌃` or Terminal → New Terminal):
-
-```
-cd ipae-xplorer            # when the whole repository was opened
-npm install
-npm run dev:sim
-```
-
-The preview appears to the right of the editor; a closed preview comes back
-from the **Ports** panel (the address bar's port icon, choose 5173) or by
-opening the URL Vite prints (`https://…-5173.…webcontainer-api.io`) in a new
-tab. A fork of the project (**Fork** in the top bar) keeps your changes
-under your StackBlitz account.
-
-The `bolt` branch is regenerated from the working branch with:
+`.bolt/prompt` tells bolt's assistant to run `npm install` and `npm run dev`
+at the root. Then, in the preview, click **Start the bench + live view** in
+the *Virtual bench* drawer (bottom-left), or **Live (bridge)** in the right
+panel. The `bolt` branch is regenerated from the working branch with:
 
 ```
 git checkout -B bolt <working branch>
 git rm -rq ipae-xplorer/docs/screenshots ipae-xplorer/docs/*.pdf
 git commit -m "bolt: the working branch without the binary docs (bolt.new cannot import them)"
 git push -f origin bolt
-``` The repository root carries a small `package.json` whose
-`npm install` installs `ipae-xplorer/` and whose `npm run dev` starts it in
-sim mode; `.bolt/prompt` tells bolt's assistant exactly that. In the terminal:
-
-```
-npm install
-npm run dev
 ```
 
 Vite answers 403 "Blocked request. This host is not allowed" to a host name
-it does not know, and bolt's preview shows that as a blank page: the
-WebContainer and bolt host names are allowed in `vite.config.ts` whatever the
-mode, so a plain `npm run dev` works there too. If the preview is still
-blank, open the preview URL in a new browser tab and read the dev server's
-terminal: a 403 names the host to add to `server.allowedHosts`.
+it does not know, and the preview shows that as a blank page: the
+WebContainer and bolt host names are allowed in both `vite.config.ts`
+files. If the preview is still blank, open the preview URL in a new browser
+tab and read the dev server's terminal.
 
-If bolt's assistant prefers to work from `ipae-xplorer/` directly:
-`cd ipae-xplorer && npm install && npm run dev:sim`. Then, in the preview,
-click **Start the bench + live view** in the *Virtual bench* drawer
-(bottom-left), or **Live (bridge)** in the right panel.
+**In StackBlitz** (it loads binaries, so any branch works), open the
+repository straight from GitHub:
+
+```
+https://stackblitz.com/github/GaelNap/ipae-proxy/tree/bolt
+```
+
+The root `.stackblitzrc` makes StackBlitz run `npm install` and `npm run
+dev` on its own; the preview pane opens when Vite reports its port. By hand,
+in the editor's terminal: `npm install` then `npm run dev`, at the root. A
+closed preview comes back from the **Ports** panel (choose 5173) or by
+opening the URL Vite prints in a new tab.
 
 **2. As a static site — GitHub Pages or any web server.** A sim build
-(`npx vite build --mode sim`) is a folder of static files with the bench
-*inside the page*: load real logs with the file picker, or play with the
-simulated bench, with no server behind it. `.github/workflows/pages.yml`
-publishes it to `https://<owner>.github.io/ipae-proxy/` on every push to
-`main` once Pages is set to "GitHub Actions" in the repository settings
-(Settings → Pages → Build and deployment → Source). Any static host works the
-same way:
+(`npm run build` at the root, or `npx vite build --mode sim` in
+`ipae-xplorer/`) is a folder of static files with the bench *inside the
+page*: load real logs with the file picker, or play with the simulated bench,
+with no server behind it. `.github/workflows/pages.yml` publishes it to
+`https://<owner>.github.io/ipae-proxy/` on every push to `main` once Pages
+is set to "GitHub Actions" in the repository settings (Settings → Pages →
+Build and deployment → Source). Any static host works the same way:
 
 ```
 cd ipae-xplorer
@@ -102,7 +87,8 @@ npx vite preview --mode sim              # or copy dist/ to any web server
 **3. On a machine with Node.** `cd ipae-xplorer && npm install && npm run
 dev:sim` (the plugin is also on with `IPAE_SIM=1`, and off with
 `IPAE_SIM=0`); `npm run dev` without `:sim` keeps the app as it was, with the
-real bridge on 127.0.0.1:8734 and the Python bench.
+real bridge on 127.0.0.1:8734 and the Python bench. The app folder stays a
+complete project of its own; the root files only exist for the imports.
 
 ### Where the bench runs
 
@@ -130,6 +116,7 @@ not answer, the app falls back to the in-page bench.
 | in-page bench | `browser/browserBench.ts` | the controller living in the browser tab, registered as the `browser` live transport of the app (`src/live/liveTransport.ts`) and as the control panel's API |
 | API | `server/bridgeHandler.ts` | the endpoints of `local-bridge/ipae-proxy-bridge.mjs` (`POST /start`, `POST /stop`, `GET /status`, `GET /stream` with the same `status` / `file` / `line` events and ids) plus `GET|POST /config`, `POST /control`, `GET /notes`, over the same controller |
 | plugin | `vite-plugin.ts` | marks the build (`VITE_IPAE_SIM`), chooses the bench (`VITE_IPAE_BRIDGE_URL`), mounts the API under `/__ipae` on the dev and preview servers, lets a WebContainer reach the server (`host`, `allowedHosts`) |
+| root project | `/package.json`, `/vite.config.ts`, `tools/sync-root-package.mjs` | the repository as one Vite project for bolt.new / StackBlitz: the root dependencies mirror the app's (`npm run check:root` verifies, `npm run sync:root` rewrites), the root config serves `ipae-xplorer/`; `tailwind.config.js` and `postcss.config.js` anchor their paths to their own folder because Tailwind resolves relative globs against the working directory, which is the root there |
 | panel | `ui/BoltPanel.tsx`, `ui/useBoltBench.ts` | the drawer: start / stop, status, actions, settings, the notes of the card and of the eIM |
 
 The lines go through the app's own parser and analyzers exactly like the

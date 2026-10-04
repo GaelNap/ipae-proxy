@@ -19,6 +19,7 @@ npm run check:samples   # parse + analyse the sample logs, assert the counts
 npm run bridge       # local bridge for the live mode (see local-bridge/README.md)
 npm run dev:sim      # the app with the virtual bench of bolt/ (no Python, no card needed)
 npm run check:sim    # run the virtual bench headless through the analyzers, assert the counts
+npm run check:root   # the repository root's package.json mirrors this one (bolt.new / StackBlitz import)
 ```
 
 The two guides are in `docs/`: **step-by-step-guide.pdf** (from launching
@@ -96,7 +97,9 @@ bench* drawer lets you steer it — trigger GetEIMPackage, send the card on a
 trip with or without SNI, pull the card out, take the eIM down, switch the
 proxy between mitm and relay. A sim build (`npx vite build --mode sim`) is a
 static site with the bench in the page, which `.github/workflows/pages.yml`
-publishes to GitHub Pages. See [bolt/README.md](bolt/README.md).
+publishes to GitHub Pages. The repository root is also set up as one Vite
+project serving this folder (`/package.json`, `/vite.config.ts`), which is
+what bolt.new and StackBlitz import. See [bolt/README.md](bolt/README.md).
 
 ## Configuration files next to the application
 

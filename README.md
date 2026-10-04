@@ -234,10 +234,12 @@ eIM factice et un TLS virtuel, qui tournent **dans la page** de l'application
 (ou derriere la meme API que le bridge local, servie par le serveur de
 developpement). Trois facons de s'en servir :
 
-- bolt.new / StackBlitz : importer la branche qui contient l'application
-  (`main` ne contient que le paquet Python), par exemple
-  `https://bolt.new/~/github.com/GaelNap/ipae-proxy/tree/<branche>`, puis
-  `npm install && npm run dev` ;
+- bolt.new / StackBlitz : la racine du depot est un projet Vite
+  (`package.json`, `vite.config.ts`) qui sert `ipae-xplorer/` ; importer la
+  branche `bolt` (sans les documents binaires que bolt ne sait pas charger ;
+  `main` ne contient que le paquet Python) :
+  `https://bolt.new/~/github.com/GaelNap/ipae-proxy/tree/bolt`, puis
+  `npm install && npm run dev` a la racine ;
 - un site statique : `cd ipae-xplorer && npx vite build --mode sim` produit
   un dossier `dist/` autonome, publie sur GitHub Pages par
   `.github/workflows/pages.yml` (Settings → Pages → Source : GitHub Actions) ;

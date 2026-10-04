@@ -40,6 +40,7 @@ jobs:
           cache-dependency-path: ipae-xplorer/package-lock.json
       - run: npm ci
       - run: npm run check:sim
+      - run: npm run check:root
       - name: Build in sim mode, served under /<repository>/
         run: npx vite build --mode sim --base "/${GITHUB_REPOSITORY#*/}/"
       - uses: actions/upload-pages-artifact@v3
