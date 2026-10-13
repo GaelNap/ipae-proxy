@@ -11,15 +11,15 @@
  * applies the actions of the control panel while it runs.
  */
 
-import { SimulatedCard, type TripPlan } from './card';
-import { defaultConfig, type BenchConfig, type TlsMode, type EimBehaviour } from './config';
-import { FakeEim } from './eim';
-import { Clock, ProcessLog, runStamp, type Level, type LogLine } from './log';
-import { ModemTerminal } from './modem';
-import { VirtualNetwork } from './net';
-import { Pki } from './pki';
-import { ProxyServer } from './proxy';
-import { StopEvent } from './sync';
+import { SimulatedCard, type TripPlan } from './card.ts';
+import { defaultConfig, type BenchConfig, type TlsMode, type EimBehaviour } from './config.ts';
+import { FakeEim } from './eim.ts';
+import { Clock, ProcessLog, runStamp, type Level, type LogLine } from './log.ts';
+import { ModemTerminal } from './modem.ts';
+import { VirtualNetwork } from './net.ts';
+import { Pki } from './pki.ts';
+import { ProxyServer } from './proxy.ts';
+import { StopEvent } from './sync.ts';
 
 export type BenchSource = 'modem' | 'proxy' | 'supervisor';
 
@@ -171,10 +171,13 @@ export class VirtualBench {
   /** Resolves with the exit code once the run has ended. */
   readonly exited: Promise<number>;
 
+  private readonly listener: BenchListener;
+
   constructor(
     cfg: Partial<BenchConfig> | undefined,
-    private readonly listener: BenchListener
+    listener: BenchListener
   ) {
+    this.listener = listener;
     this.cfg = { ...defaultConfig(), ...(cfg ?? {}) };
     this.clock = new Clock(this.cfg.speed);
     this.pki = new Pki(this.clock);

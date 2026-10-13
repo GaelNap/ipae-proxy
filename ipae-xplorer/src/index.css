@@ -15,8 +15,22 @@ layer(base);
 @source '../src';
 @source '../bolt/ui';
 
+/*
+  v4 applies hover: (and group-hover:, disabled:hover: …) only under
+  @media (hover: hover). v3 applied it on every device, so a tap on a touch
+  screen revealed the copy buttons (opacity-0 group-hover:opacity-100) and
+  highlighted rows; keep v3's behaviour (Tailwind's upgrade guide).
+*/
+@custom-variant hover (&:hover);
+
 @theme {
-  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  /*
+    --font-sans is v3's default stack on purpose: the page font, Inter, is
+    set on html / body / #root below, as it was before the migration, and
+    the font-sans utility (the "show all" links under long hex dumps) kept
+    the platform UI font in v3. v4's own default stack differs from v3's.
+  */
+  --font-sans: ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
   --font-mono: 'JetBrains Mono', 'Fira Code', 'Consolas', monospace;
 
   /*
@@ -57,10 +71,14 @@ layer(base);
     border-color: var(--color-gray-200, currentcolor);
   }
 
-  /* v3 placeholders were gray-400, v4 use the text color at 50 %. */
+  /*
+    v3 placeholders were gray-400, v4 use the text color at 50 %. The literal
+    is v3's gray-400: v4's --color-gray-400 (oklch) renders 153,161,175, not
+    156,163,175.
+  */
   input::placeholder,
   textarea::placeholder {
-    color: var(--color-gray-400);
+    color: #9ca3af;
   }
 
   /* v3 gave buttons a pointer cursor, v4 leaves the browser default. */
@@ -82,7 +100,7 @@ layer(base);
     height: 100%;
     background-color: #0b0e17;
     color: #e4e6ed;
-    font-family: var(--font-sans);
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   }
 
   ::-webkit-scrollbar {

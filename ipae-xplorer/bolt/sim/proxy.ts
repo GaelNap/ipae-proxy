@@ -11,16 +11,16 @@
  * while the bench runs.
  */
 
-import type { BenchConfig } from './config';
-import { EIM_CA_NAME } from './config';
-import { buildDnsResponse, isProbablyDns, type DnsState } from './dns';
-import { HttpTracer } from './http';
-import type { Clock, ProcessLog, StructuredLogger } from './log';
-import { addrText, ConnectionReset, VirtualNetwork, VirtualSocket } from './net';
-import type { Pki } from './pki';
-import { isTlsClientHello, parseTlsSni, VirtualTls } from './tls';
-import { runHandshake } from './tlsio';
-import { concat, EMPTY, type Bytes } from './tlv';
+import type { BenchConfig } from './config.ts';
+import { EIM_CA_NAME } from './config.ts';
+import { buildDnsResponse, isProbablyDns, type DnsState } from './dns.ts';
+import { HttpTracer } from './http.ts';
+import type { Clock, ProcessLog, StructuredLogger } from './log.ts';
+import { addrText, ConnectionReset, VirtualNetwork, VirtualSocket } from './net.ts';
+import type { Pki } from './pki.ts';
+import { isTlsClientHello, parseTlsSni, VirtualTls } from './tls.ts';
+import { runHandshake } from './tlsio.ts';
+import { concat, EMPTY, type Bytes } from './tlv.ts';
 
 const DIRECTION_TO_EIM = 'IPAe_TO_EIM';
 const DIRECTION_TO_IPAE = 'EIM_TO_IPAe';
@@ -59,13 +59,22 @@ export class ProxyServer {
   activeConnections = 0;
   tlsSessions = 0;
 
+  private readonly cfg: BenchConfig;
+  private readonly clock: Clock;
+  private readonly network: VirtualNetwork;
+  private readonly pki: Pki;
+
   constructor(
-    private readonly cfg: BenchConfig,
+    cfg: BenchConfig,
     plog: ProcessLog,
-    private readonly clock: Clock,
-    private readonly network: VirtualNetwork,
-    private readonly pki: Pki
+    clock: Clock,
+    network: VirtualNetwork,
+    pki: Pki
   ) {
+    this.cfg = cfg;
+    this.clock = clock;
+    this.network = network;
+    this.pki = pki;
     this.log = plog.logger('PROXY');
     this.tlsLog = plog.logger('TLS');
     this.dnsLog = plog.logger('DNS');

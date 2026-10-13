@@ -8,11 +8,11 @@
  * code, in the same order, with the same fields.
  */
 
-import type { BenchConfig } from './config';
-import { CardRemovedError, SimulatedCard } from './card';
-import type { Clock, ProcessLog, StructuredLogger } from './log';
-import { ConnectionReset, VirtualNetwork, VirtualSocket } from './net';
-import type { StopEvent } from './sync';
+import type { BenchConfig } from './config.ts';
+import { CardRemovedError, SimulatedCard } from './card.ts';
+import type { Clock, ProcessLog, StructuredLogger } from './log.ts';
+import { ConnectionReset, VirtualNetwork, VirtualSocket } from './net.ts';
+import type { StopEvent } from './sync.ts';
 import {
   buildTerminalResponse,
   buildTlv,
@@ -81,7 +81,7 @@ import {
   terminalTlv,
   TIMER_EXPIRATION_TAG,
   type Bytes,
-} from './tlv';
+} from './tlv.ts';
 
 type Apdu = { data: Bytes; sw1: number; sw2: number };
 
@@ -101,12 +101,21 @@ export class SimulatedTransport {
   private connected = false;
   reader: string | null = null;
 
+  private readonly cfg: BenchConfig;
+  private readonly plog: ProcessLog;
+  private readonly card: SimulatedCard;
+  private readonly clock: Clock;
+
   constructor(
-    private readonly cfg: BenchConfig,
-    private readonly plog: ProcessLog,
-    private readonly card: SimulatedCard,
-    private readonly clock: Clock
+    cfg: BenchConfig,
+    plog: ProcessLog,
+    card: SimulatedCard,
+    clock: Clock
   ) {
+    this.cfg = cfg;
+    this.plog = plog;
+    this.card = card;
+    this.clock = clock;
     this.log = plog.logger('PCSC');
     this.apduLog = plog.logger('APDU');
   }
@@ -180,7 +189,11 @@ export class SimulatedTransport {
 // CAT transactions (cat.py)
 
 class CatEngine {
-  constructor(public transport: SimulatedTransport) {}
+  transport: SimulatedTransport;
+
+  constructor(transport: SimulatedTransport) {
+    this.transport = transport;
+  }
 
   terminalProfile(profile: Bytes): Apdu {
     return this.transport.transmit(concat(bytes(0x80, 0x10, 0x00, 0x00, profile.length), profile));
@@ -227,10 +240,13 @@ class TimerManager {
   private active = new Map<number, { deadline: number; initialValue: Bytes }>();
   private pendingExpirations: [number, Bytes][] = [];
 
+  private readonly clock: Clock;
+
   constructor(
     plog: ProcessLog,
-    private readonly clock: Clock
+    clock: Clock
   ) {
+    this.clock = clock;
     this.log = plog.logger('CAT');
   }
 
@@ -328,12 +344,19 @@ class BipManager {
   readonly pendingDataAvailableChannels = new Set<number>();
   dataAvailableEnabled = false;
 
+  private readonly cfg: BenchConfig;
+  private readonly network: VirtualNetwork;
+  private readonly clock: Clock;
+
   constructor(
-    private readonly cfg: BenchConfig,
+    cfg: BenchConfig,
     plog: ProcessLog,
-    private readonly network: VirtualNetwork,
-    private readonly clock: Clock
+    network: VirtualNetwork,
+    clock: Clock
   ) {
+    this.cfg = cfg;
+    this.network = network;
+    this.clock = clock;
     this.log = plog.logger('BIP');
   }
 
@@ -580,14 +603,23 @@ export class ModemTerminal {
   /** What the loop is doing, for the status of the panel. */
   phase: 'connecting' | 'initializing' | 'running' | 'recovering' | 'stopped' = 'connecting';
 
+  private readonly cfg: BenchConfig;
+  private readonly plog: ProcessLog;
+  private readonly clock: Clock;
+  private readonly stop: StopEvent;
+
   constructor(
-    private readonly cfg: BenchConfig,
-    private readonly plog: ProcessLog,
-    private readonly clock: Clock,
-    private readonly stop: StopEvent,
+    cfg: BenchConfig,
+    plog: ProcessLog,
+    clock: Clock,
+    stop: StopEvent,
     card: SimulatedCard,
     network: VirtualNetwork
   ) {
+    this.cfg = cfg;
+    this.plog = plog;
+    this.clock = clock;
+    this.stop = stop;
     this.log = plog.logger('CAT');
     this.tacLog = plog.logger('TAC');
     this.pcsc = new SimulatedTransport(cfg, plog, card, clock);

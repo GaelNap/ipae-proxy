@@ -14,13 +14,13 @@
  * can pull the card, re-insert it, ask a DNS lookup, start a timer…
  */
 
-import type { BenchConfig } from './config';
-import { EIM_CA_NAME, PROXY_CA_NAME } from './config';
-import { buildDnsQuery, parseDnsAnswer } from './dns';
-import { buildHttpRequest, httpResponseComplete } from './http';
-import { sha256 } from './sha256';
-import { VirtualTls } from './tls';
-import { ascii, berTlv, bytes, chunks, concat, EMPTY, findValue, fromHex, hex, inet4, latin1, readTlvs, swappedBcd, u16, type Bytes } from './tlv';
+import type { BenchConfig } from './config.ts';
+import { EIM_CA_NAME, PROXY_CA_NAME } from './config.ts';
+import { buildDnsQuery, parseDnsAnswer } from './dns.ts';
+import { buildHttpRequest, httpResponseComplete } from './http.ts';
+import { sha256 } from './sha256.ts';
+import { VirtualTls } from './tls.ts';
+import { ascii, berTlv, bytes, chunks, concat, EMPTY, findValue, fromHex, hex, inet4, latin1, readTlvs, swappedBcd, u16, type Bytes } from './tlv.ts';
 
 export const MAX_CHANNEL_DATA = 237;
 
@@ -72,13 +72,25 @@ export type Note = (message: string) => void;
 type OnResponse = (result: number, tlvs: [number, Bytes][]) => void;
 
 class Pending {
+  readonly raw: Bytes;
+  readonly type: number;
+  readonly qualifier: number;
+  readonly label: string;
+  onResponse: OnResponse | undefined;
+
   constructor(
-    public readonly raw: Bytes,
-    public readonly type: number,
-    public readonly qualifier: number,
-    public readonly label: string,
-    public onResponse: OnResponse | undefined
-  ) {}
+    raw: Bytes,
+    type: number,
+    qualifier: number,
+    label: string,
+    onResponse: OnResponse | undefined
+  ) {
+    this.raw = raw;
+    this.type = type;
+    this.qualifier = qualifier;
+    this.label = label;
+    this.onResponse = onResponse;
+  }
 }
 
 /** One trip of the IPAe to the eIM. */
@@ -108,14 +120,19 @@ class CardTlsClient {
   closed = false;
   private plain: Bytes = EMPTY;
 
+  private readonly requests: Bytes[];
+  private readonly note: Note;
+
   constructor(
     trustedAnchors: string[],
     sni: string | null,
     verifyMode: 'name' | 'address',
     verifyHost: string,
-    private readonly requests: Bytes[],
-    private readonly note: Note
+    requests: Bytes[],
+    note: Note
   ) {
+    this.requests = requests;
+    this.note = note;
     this.tls = new VirtualTls({ role: 'client', sni, verify: { mode: verifyMode, host: verifyHost, trustedAnchors } });
   }
 
@@ -190,11 +207,19 @@ class BipTrip {
   private chunksPending = 0;
   private waitPolls = 0;
 
+  private readonly card: SimulatedCard;
+  readonly index: number;
+  readonly plan: TripPlan;
+
   constructor(
-    private readonly card: SimulatedCard,
-    readonly index: number,
-    readonly plan: TripPlan
-  ) {}
+    card: SimulatedCard,
+    index: number,
+    plan: TripPlan
+  ) {
+    this.card = card;
+    this.index = index;
+    this.plan = plan;
+  }
 
   // -------- DNS over UDP --------
 
@@ -370,11 +395,18 @@ export class SimulatedCard {
   private nextTripPlan: TripPlan | null = null;
   private readonly tacAid: Bytes;
 
+  private readonly cfg: BenchConfig;
+  readonly note: Note;
+  private readonly onDone: () => void;
+
   constructor(
-    private readonly cfg: BenchConfig,
-    readonly note: Note,
-    private readonly onDone: () => void
+    cfg: BenchConfig,
+    note: Note,
+    onDone: () => void
   ) {
+    this.cfg = cfg;
+    this.note = note;
+    this.onDone = onDone;
     this.tacAid = fromHex(cfg.tac.v3_aid_hex);
   }
 

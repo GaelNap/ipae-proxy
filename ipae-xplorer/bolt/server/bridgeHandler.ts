@@ -9,9 +9,9 @@
  */
 
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import type { BenchAction } from '../sim/bench';
-import type { BenchConfig } from '../sim/config';
-import { BenchController, type BenchNote } from '../sim/controller';
+import type { BenchAction } from '../sim/bench.ts';
+import type { BenchConfig } from '../sim/config.ts';
+import { BenchController, type BenchNote } from '../sim/controller.ts';
 
 const PING_MS = 15000;
 const BODY_LIMIT = 64 * 1024;

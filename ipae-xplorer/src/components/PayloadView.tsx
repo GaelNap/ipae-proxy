@@ -190,13 +190,15 @@ export function PayloadView({ title, hex, result, rootType, note, foldDepth = 3 
             {rows.map(row => {
               const { node } = row;
               const isSelected = selected?.path === row.path;
+              // One background utility per state: two on the same element leave the
+              // winner to Tailwind's ordering, which changed between v3 and v4.
               return (
                 <div
                   key={row.path}
                   onClick={() => setSelected({ path: row.path, node })}
                   className={`grid grid-cols-[minmax(240px,5fr)_minmax(150px,3fr)_minmax(220px,6fr)] text-[11px] border-t border-[#171b27] cursor-pointer transition-colors ${
                     isSelected ? 'bg-[#3b82f6]/15' : node.error ? 'bg-[#2a0f12]/40 hover:bg-[#2a0f12]/60' : 'hover:bg-[#12151f]'
-                  } ${row.depth === 0 && !isSelected ? 'bg-[#12151f]/60' : ''}`}
+                  } ${row.depth === 0 && !isSelected && !node.error ? 'bg-[#12151f]/60' : ''}`}
                 >
                   <div className="px-3 py-0.5 flex items-center gap-1 min-w-0" style={{ paddingLeft: `${8 + row.depth * 14}px` }}>
                     {row.hasChildren ? (

@@ -6,7 +6,7 @@
  * bolt.new and StackBlitz (their importers and assistants expect `npm install`
  * then `npm run dev` at the root): its vite.config.ts points at ipae-xplorer/
  * and its dependencies must be exactly the app's. This script copies the
- * app's dependencies and devDependencies into the root file.
+ * app's engines, dependencies and devDependencies into the root file.
  *
  *   node tools/sync-root-package.mjs          # rewrite the root package.json
  *   node tools/sync-root-package.mjs --check  # exit 1 when it is out of step
@@ -21,7 +21,7 @@ const rootFile = resolve(app, '..', 'package.json');
 const appPkg = JSON.parse(readFileSync(resolve(app, 'package.json'), 'utf8'));
 const rootPkg = JSON.parse(readFileSync(rootFile, 'utf8'));
 
-const next = { ...rootPkg, dependencies: appPkg.dependencies ?? {}, devDependencies: appPkg.devDependencies ?? {} };
+const next = { ...rootPkg, engines: appPkg.engines, dependencies: appPkg.dependencies ?? {}, devDependencies: appPkg.devDependencies ?? {} };
 const before = JSON.stringify(rootPkg, null, 2);
 const after = JSON.stringify(next, null, 2);
 

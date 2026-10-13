@@ -5,8 +5,8 @@
  * frames for Wireshark.
  */
 
-import type { StructuredLogger } from './log';
-import { ascii, bytes, concat, inet4, inet6, readU16, u16, u32, type Bytes } from './tlv';
+import type { StructuredLogger } from './log.ts';
+import { ascii, bytes, concat, inet4, inet6, readU16, u16, u32, type Bytes } from './tlv.ts';
 
 export interface DnsConfig {
   eim_hosts: string[];

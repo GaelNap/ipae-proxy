@@ -14,8 +14,8 @@
  * DER on the receiving side.
  */
 
-import { concat, bytes, ascii, u32, type Bytes } from './tlv';
-import { randomBytes, sha256Hex } from './sha256';
+import { concat, bytes, ascii, u32, type Bytes } from './tlv.ts';
+import { randomBytes, sha256Hex } from './sha256.ts';
 
 // ---------------------------------------------------------------------------
 // DER

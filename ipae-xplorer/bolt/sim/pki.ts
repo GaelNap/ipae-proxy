@@ -5,15 +5,19 @@
  * issued by the eIM CA the proxy may hold (mitm_upstream_ca_file).
  */
 
-import { caName, issueLeaf, type CertInfo } from './certs';
-import { EIM_CA_NAME, PROXY_CA_NAME } from './config';
-import type { Clock } from './log';
+import { caName, issueLeaf, type CertInfo } from './certs.ts';
+import { EIM_CA_NAME, PROXY_CA_NAME } from './config.ts';
+import type { Clock } from './log.ts';
 
 export class Pki {
   private readonly proxyLeaves = new Map<string, CertInfo>();
   private readonly eimLeaves = new Map<string, CertInfo>();
 
-  constructor(private readonly clock: Clock) {}
+  private readonly clock: Clock;
+
+  constructor(clock: Clock) {
+    this.clock = clock;
+  }
 
   /** The chain the proxy presents to the IPAe for this host (depth 1: the leaf, issued by the anchor). */
   proxyChain(host: string): CertInfo[] {

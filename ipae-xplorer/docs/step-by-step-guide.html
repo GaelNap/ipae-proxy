@@ -146,7 +146,7 @@ python3 -c "from smartcard.System import readers; print(readers())"</code></pre>
 
 <h3>2.4 Node.js, a browser, Wireshark</h3>
 <ul>
-  <li><strong>Node.js ≥ 18 and npm</strong> for ipaeXplorer (Vite 5, React 18, TypeScript 5) and for the local bridge (<code>local-bridge/README.md</code>: "Node ≥ 18, ESM, no dependency"). Checked here with Node v22.22.2 and npm 10.9.7.</li>
+  <li><strong>Node.js 20.19+ or 22.12+ and npm</strong> for ipaeXplorer (Vite 8, React 18, TypeScript 5); the local bridge alone runs on Node ≥ 18 (<code>local-bridge/README.md</code>: "Node ≥ 18, ESM, no dependency"). Checked here with Node v22.22.2 and npm 10.9.7.</li>
   <li><strong>A Chromium-based browser (Chrome or Edge)</strong>. The application uses the File System Access API — <code>showOpenFilePicker</code>, <code>showDirectoryPicker</code>, <code>showSaveFilePicker</code> — to load a whole <code>logs/</code> folder and to write the exports next to the loaded files. Other browsers fall back to a plain file input and to the downloads folder (the result card then says "sent to your browser downloads — this browser cannot write into a chosen folder").</li>
   <li><strong>Wireshark</strong> (optional) to open the <code>.pcapng</code> captures the application exports (section 10).</li>
 </ul>

@@ -7,15 +7,15 @@
  * handleNotification with 204.
  */
 
-import type { BenchConfig } from './config';
-import { buildHttpResponse, httpDate, parseHttpRequest } from './http';
-import type { Clock } from './log';
-import type { VirtualNetwork, VirtualSocket } from './net';
-import type { Pki } from './pki';
-import { VirtualTls } from './tls';
-import { runHandshake } from './tlsio';
-import { ascii, concat, EMPTY, fromHex, type Bytes } from './tlv';
-import type { Note } from './card';
+import type { BenchConfig } from './config.ts';
+import { buildHttpResponse, httpDate, parseHttpRequest } from './http.ts';
+import type { Clock } from './log.ts';
+import type { VirtualNetwork, VirtualSocket } from './net.ts';
+import type { Pki } from './pki.ts';
+import { VirtualTls } from './tls.ts';
+import { runHandshake } from './tlsio.ts';
+import { ascii, concat, EMPTY, fromHex, type Bytes } from './tlv.ts';
+import type { Note } from './card.ts';
 
 /** GetEimPackageResponse (EsipaMessageFromEimToIpa, BF4F): eimPackageError noEimPackageAvailable(1). */
 const GET_EIM_PACKAGE_RESPONSE = fromHex('BF4F03020101');
@@ -32,13 +32,25 @@ export class FakeEim {
   readonly requests: EimRequest[] = [];
   private hosts: string[] = [];
 
+  private readonly cfg: BenchConfig;
+  private readonly network: VirtualNetwork;
+  private readonly clock: Clock;
+  private readonly pki: Pki;
+  private readonly note: Note;
+
   constructor(
-    private readonly cfg: BenchConfig,
-    private readonly network: VirtualNetwork,
-    private readonly clock: Clock,
-    private readonly pki: Pki,
-    private readonly note: Note
-  ) {}
+    cfg: BenchConfig,
+    network: VirtualNetwork,
+    clock: Clock,
+    pki: Pki,
+    note: Note
+  ) {
+    this.cfg = cfg;
+    this.network = network;
+    this.clock = clock;
+    this.pki = pki;
+    this.note = note;
+  }
 
   get up(): boolean {
     return this.unlistens.length > 0;

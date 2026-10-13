@@ -4,9 +4,9 @@
  * bench when the peer goes away or stays silent.
  */
 
-import type { Clock } from './log';
-import type { VirtualSocket } from './net';
-import type { VirtualTls } from './tls';
+import type { Clock } from './log.ts';
+import type { VirtualSocket } from './net.ts';
+import type { VirtualTls } from './tls.ts';
 
 export const EOF_DURING_HANDSHAKE = '[SSL: UNEXPECTED_EOF_WHILE_READING] EOF occurred in violation of protocol (_ssl.c:1016)';
 export const HANDSHAKE_TIMED_OUT = 'The handshake operation timed out';

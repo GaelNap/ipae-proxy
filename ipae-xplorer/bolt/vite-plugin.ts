@@ -22,8 +22,8 @@
  */
 
 import type { Plugin } from 'vite';
-import { createBridgeHandler, type BridgeHandle } from './server/bridgeHandler';
-import type { BenchConfig } from './sim/config';
+import { createBridgeHandler, type BridgeHandle } from './server/bridgeHandler.ts';
+import type { BenchConfig } from './sim/config.ts';
 
 export interface IpaeSimPluginOptions {
   /** Force the plugin on or off; the default detects the mode and the environment. */

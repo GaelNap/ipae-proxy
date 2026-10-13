@@ -1,0 +1,6 @@
+{
+  // The root vite.config.ts (the repository as one Vite project, for bolt.new /
+  // StackBlitz), checked with the settings of the app's own config files.
+  "extends": "./ipae-xplorer/tsconfig.node.json",
+  "include": ["vite.config.ts"]
+}

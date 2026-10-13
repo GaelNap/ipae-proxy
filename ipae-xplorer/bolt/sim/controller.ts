@@ -12,8 +12,8 @@
  * app's live mode subscribes to it directly — no server at all.
  */
 
-import { LIVE_SETTING_PATHS, VirtualBench, type ActionResult, type BenchAction, type BenchFile, type BenchStatus } from './bench';
-import { defaultConfig, mergeConfig, validateConfig, type BenchConfig } from './config';
+import { LIVE_SETTING_PATHS, VirtualBench, type ActionResult, type BenchAction, type BenchFile, type BenchStatus } from './bench.ts';
+import { defaultConfig, mergeConfig, validateConfig, type BenchConfig } from './config.ts';
 
 const BACKLOG_MAX = 200000;
 const NOTES_MAX = 300;

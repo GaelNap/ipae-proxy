@@ -10,7 +10,7 @@
  * listen on their own name and port 443.
  */
 
-import type { Clock } from './log';
+import type { Clock } from './log.ts';
 
 export interface Address {
   host: string;
@@ -41,10 +41,16 @@ export class VirtualSocket {
   closed = false;
   private waiters: (() => void)[] = [];
 
+  readonly localAddr: Address;
+  readonly remoteAddr: Address;
+
   constructor(
-    public readonly localAddr: Address,
-    public readonly remoteAddr: Address
-  ) {}
+    localAddr: Address,
+    remoteAddr: Address
+  ) {
+    this.localAddr = localAddr;
+    this.remoteAddr = remoteAddr;
+  }
 
   /** Bytes available without consuming them. */
   get buffered(): number {

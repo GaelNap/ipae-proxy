@@ -23,9 +23,9 @@
  * sslv3 alert bad certificate (_ssl.c:1016)`).
  */
 
-import { certificateList, lookupCertificate, parseCertificateList, type CertInfo } from './certs';
-import { randomBytes, sha256 } from './sha256';
-import { bytes, concat, EMPTY, readU16, readU24, u16, u24, u32, latin1, type Bytes } from './tlv';
+import { certificateList, lookupCertificate, parseCertificateList, type CertInfo } from './certs.ts';
+import { randomBytes, sha256 } from './sha256.ts';
+import { bytes, concat, EMPTY, readU16, readU24, u16, u24, u32, latin1, type Bytes } from './tlv.ts';
 
 export const TLS_VERSION_NAME = 'TLSv1.2';
 export const CIPHER_NAME = 'ECDHE-ECDSA-AES128-GCM-SHA256';
@@ -194,7 +194,11 @@ const CHANGE_CIPHER_SPEC = record(RT_CHANGE_CIPHER_SPEC, bytes(0x01));
 // The toy cipher
 
 class ToyCipher {
-  constructor(private readonly key: Bytes) {}
+  private readonly key: Bytes;
+
+  constructor(key: Bytes) {
+    this.key = key;
+  }
 
   private keystream(nonce: Bytes, length: number): Bytes {
     const out = new Uint8Array(length);
@@ -285,7 +289,10 @@ export class VirtualTls {
   private clientRandom: Bytes | undefined;
   private serverRandom: Bytes | undefined;
 
-  constructor(private readonly options: TlsClientOptions | TlsServerOptions) {
+  private readonly options: TlsClientOptions | TlsServerOptions;
+
+  constructor(options: TlsClientOptions | TlsServerOptions) {
+    this.options = options;
     this.role = options.role;
     if (options.role === 'client') this.sni = options.sni;
   }

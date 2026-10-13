@@ -6,6 +6,6 @@ To run the app here:
   npm install
   npm run dev:sim    (the virtual bench is on; plain `npm run dev` also turns it on inside a WebContainer)
 
-Then in the preview click "Start the bench + live view" in the Virtual bench drawer (bottom-left). If the preview stays blank, open the dev server URL in a new tab and check the terminal: the app needs `--mode sim` (the scripts above pass it) and Node 18 or later. Read bolt/README.md before changing the simulation; keep the log formats of bolt/sim/log.ts identical to the Python bench's logging_setup.py, and run `npm run check:sim && npm run typecheck && npm run lint` after a change.
+Then in the preview click "Start the bench + live view" in the Virtual bench drawer (bottom-left). If the preview stays blank, open the dev server URL in a new tab and check the terminal: the app needs `--mode sim` (the scripts above pass it) and Node 20.19+ or 22.12+ (Vite 8). Read bolt/README.md before changing the simulation; keep the log formats of bolt/sim/log.ts identical to the Python bench's logging_setup.py, and run `npm run check:sim && npm run typecheck && npm run lint` after a change.
 
 Do not modify the sample logs (samples/) unless asked.

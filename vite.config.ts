@@ -1,7 +1,7 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
-import { ipaeSimPlugin } from './ipae-xplorer/bolt/vite-plugin';
+import { ipaeSimPlugin } from './ipae-xplorer/bolt/vite-plugin.ts';
 
 // The repository as one Vite project, for bolt.new and StackBlitz: their
 // importers and assistants run `npm install` then `npm run dev` at the root,

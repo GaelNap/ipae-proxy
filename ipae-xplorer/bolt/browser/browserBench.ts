@@ -12,12 +12,12 @@
  * answer; `browserBenchApi()` is what the control panel talks to.
  */
 
-import type { LiveTransport, LiveTransportHandlers } from '../../src/live/liveTransport';
-import { registerLiveTransport } from '../../src/live/liveTransport';
-import type { BenchAction } from '../sim/bench';
-import type { BenchConfig } from '../sim/config';
-import { BenchController, type BenchNote, type ControllerStatus } from '../sim/controller';
-import type { BenchApi } from '../ui/benchApi';
+import type { LiveTransport, LiveTransportHandlers } from '../../src/live/liveTransport.ts';
+import { registerLiveTransport } from '../../src/live/liveTransport.ts';
+import type { BenchAction } from '../sim/bench.ts';
+import type { BenchConfig } from '../sim/config.ts';
+import { BenchController, type BenchNote, type ControllerStatus } from '../sim/controller.ts';
+import type { BenchApi } from '../ui/benchApi.ts';
 
 export const BROWSER_TRANSPORT = 'browser';
 

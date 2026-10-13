@@ -11,11 +11,11 @@
  * without that listener gets the API called directly.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { BenchAction } from '../sim/bench';
-import type { BenchConfig } from '../sim/config';
-import type { BenchNote, ControllerStatus } from '../sim/controller';
-import { browserBenchApi, BROWSER_TRANSPORT } from '../browser/browserBench';
-import { fetchBenchApi, type BenchApi } from './benchApi';
+import type { BenchAction } from '../sim/bench.ts';
+import type { BenchConfig } from '../sim/config.ts';
+import type { BenchNote, ControllerStatus } from '../sim/controller.ts';
+import { browserBenchApi, BROWSER_TRANSPORT } from '../browser/browserBench.ts';
+import { fetchBenchApi, type BenchApi } from './benchApi.ts';
 
 export const BENCH_BASE: string = (import.meta.env.VITE_IPAE_BRIDGE_URL as string | undefined) ?? BROWSER_TRANSPORT;
 

@@ -3,7 +3,7 @@
  * it with a timeout in virtual seconds and return early when it is set.
  */
 
-import type { Clock } from './log';
+import type { Clock } from './log.ts';
 
 export class StopEvent {
   private flag = false;

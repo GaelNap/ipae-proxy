@@ -10,9 +10,9 @@
  * timestamps then still read as a real-speed run.
  */
 
-import type { Bytes } from './tlv';
-import { hex } from './tlv';
-import { sha256Hex } from './sha256';
+import type { Bytes } from './tlv.ts';
+import { hex } from './tlv.ts';
+import { sha256Hex } from './sha256.ts';
 
 export type Level = 'DEBUG' | 'INFO' | 'WARNING' | 'ERROR';
 
@@ -51,7 +51,11 @@ export class Clock {
   private readonly startedAt = Date.now();
   private readonly startedPerf = performance.now();
 
-  constructor(public speed = 1) {}
+  speed: number;
+
+  constructor(speed = 1) {
+    this.speed = speed;
+  }
 
   /** Monotonic seconds since the clock started, in virtual time. */
   now(): number {
@@ -178,13 +182,24 @@ export class ProcessLog {
   readonly session: Session;
   private readonly levelNumber: number;
 
+  readonly process: string;
+  readonly level: Level;
+  readonly clock: Clock;
+  private readonly sink: LogSink;
+  readonly hashPayloadsAtInfo: boolean;
+
   constructor(
-    public readonly process: string,
-    public readonly level: Level,
-    public readonly clock: Clock,
-    private readonly sink: LogSink,
-    public readonly hashPayloadsAtInfo = true
+    process: string,
+    level: Level,
+    clock: Clock,
+    sink: LogSink,
+    hashPayloadsAtInfo = true
   ) {
+    this.process = process;
+    this.level = level;
+    this.clock = clock;
+    this.sink = sink;
+    this.hashPayloadsAtInfo = hashPayloadsAtInfo;
     this.session = new Session();
     this.levelNumber = LEVEL_NUMBER[level];
   }
@@ -214,10 +229,16 @@ export class ProcessLog {
 }
 
 export class StructuredLogger {
+  private readonly log: ProcessLog;
+  readonly component: string;
+
   constructor(
-    private readonly log: ProcessLog,
-    public readonly component: string
-  ) {}
+    log: ProcessLog,
+    component: string
+  ) {
+    this.log = log;
+    this.component = component;
+  }
 
   event(event: string, fields: EventFields & EventOptions = {}): void {
     const { level = 'INFO', session_id, seq, channel, duration_ms, result, error, payload, proto, ...free } = fields;

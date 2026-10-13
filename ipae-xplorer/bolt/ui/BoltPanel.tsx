@@ -9,8 +9,8 @@
  */
 import { useState } from 'react';
 import { ChevronDown, ChevronUp, Cpu, Globe, Play, Radio, Server, ServerOff, Square, Timer, Zap } from 'lucide-react';
-import type { BenchConfig } from '../sim/config';
-import { useBoltBench } from './useBoltBench';
+import type { BenchConfig } from '../sim/config.ts';
+import { useBoltBench } from './useBoltBench.ts';
 
 const DOT: Record<string, string> = {
   running: 'bg-[#4ade80] animate-pulse',

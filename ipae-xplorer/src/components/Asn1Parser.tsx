@@ -617,13 +617,15 @@ export function Asn1Parser({ onSaveFile }: Asn1ParserProps) {
                     const isSelected = row.path === selectedPath;
                     const isRoot = row.depth === 0;
                     const checked = checkedRoots.has(row.root);
+                    // One background utility per state: two on the same element leave the
+                    // winner to Tailwind's ordering, which changed between v3 and v4.
                     return (
                       <div
                         key={row.path}
                         onClick={() => select(row)}
                         className={`grid grid-cols-[minmax(280px,5fr)_minmax(170px,3fr)_minmax(260px,6fr)] text-xs border-t border-[#171b27] cursor-pointer transition-colors ${
                           isSelected ? 'bg-[#3b82f6]/15' : node.error ? 'bg-[#2a0f12]/40 hover:bg-[#2a0f12]/60' : 'hover:bg-[#12151f]'
-                        } ${isRoot ? 'bg-[#12151f]/60' : ''} ${!checked && isRoot ? 'opacity-60' : ''}`}
+                        } ${isRoot && !isSelected && !node.error ? 'bg-[#12151f]/60' : ''} ${!checked && isRoot ? 'opacity-60' : ''}`}
                       >
                         <div className="px-3 py-1 flex items-center gap-1 min-w-0" style={{ paddingLeft: `${8 + row.depth * 16}px` }}>
                           {isRoot && (

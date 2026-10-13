@@ -48,6 +48,7 @@ export async function bundleEntry(projectRoot, entry, outfile) {
     platform: 'node',
     plugins: [rawPlugin],
     logLevel: 'warn',
-    output: { file: outfile, format: 'esm' },
+    // One file even if an entry gains a dynamic import(), as esbuild produced.
+    output: { file: outfile, format: 'esm', codeSplitting: false },
   });
 }

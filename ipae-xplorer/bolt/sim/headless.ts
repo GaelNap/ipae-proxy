@@ -4,8 +4,8 @@
  * high speed, and feeds the lines to the app's parser and analyzers.
  */
 
-import { VirtualBench, type BenchSource } from './bench';
-import { defaultConfig, mergeConfig, type BenchConfig } from './config';
+import { VirtualBench, type BenchSource } from './bench.ts';
+import { defaultConfig, mergeConfig, type BenchConfig } from './config.ts';
 
 export interface HeadlessRun {
   /** The JSON lines of each process, in order. */

@@ -5,8 +5,8 @@
  * (from tools/simulate_run.py).
  */
 
-import type { StructuredLogger } from './log';
-import { ascii, concat, latin1, type Bytes } from './tlv';
+import type { StructuredLogger } from './log.ts';
+import { ascii, concat, latin1, type Bytes } from './tlv.ts';
 
 const MAX_HEAD_BYTES = 64 * 1024;
 const MAX_BODY_CAPTURE = 1024 * 1024;
@@ -52,10 +52,16 @@ export class HttpTracer {
   private chunkState: 'size' | 'data' | 'crlf' | 'trailer' = 'size';
   private chunkRemaining = 0;
 
+  readonly direction: string;
+  private readonly log: StructuredLogger;
+
   constructor(
-    public readonly direction: string,
-    private readonly log: StructuredLogger
-  ) {}
+    direction: string,
+    log: StructuredLogger
+  ) {
+    this.direction = direction;
+    this.log = log;
+  }
 
   feed(data: Bytes): void {
     if (this.isHttp === false || data.length === 0) return;

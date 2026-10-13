@@ -4,9 +4,9 @@
  * other implementation, over the bench running in the page.
  */
 
-import type { BenchAction } from '../sim/bench';
-import type { BenchConfig } from '../sim/config';
-import type { BenchNote, ControllerStatus } from '../sim/controller';
+import type { BenchAction } from '../sim/bench.ts';
+import type { BenchConfig } from '../sim/config.ts';
+import type { BenchNote, ControllerStatus } from '../sim/controller.ts';
 
 export interface BenchApi {
   /** The URL, or the transport name. */

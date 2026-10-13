@@ -114,10 +114,16 @@ export const sw = (sw1: number, sw2: number): string => hex2(sw1) + hex2(sw2);
 // TLV (modem/tlv.py)
 
 export class TLV {
+  readonly tag: number;
+  readonly value: Bytes;
+
   constructor(
-    public readonly tag: number,
-    public readonly value: Bytes
-  ) {}
+    tag: number,
+    value: Bytes
+  ) {
+    this.tag = tag;
+    this.value = value;
+  }
 
   /** The tag without its "comprehension required" bit (0xD0 and 0xD6 kept whole, as in tlv.py). */
   get ntag(): number {
@@ -282,11 +288,18 @@ export class ProactiveCommand {
   readonly commandType: number;
   readonly commandQualifier: number;
 
+  readonly raw: Bytes;
+  readonly tlvs: TLV[];
+  readonly commandDetails: Bytes;
+
   constructor(
-    public readonly raw: Bytes,
-    public readonly tlvs: TLV[],
-    public readonly commandDetails: Bytes
+    raw: Bytes,
+    tlvs: TLV[],
+    commandDetails: Bytes
   ) {
+    this.raw = raw;
+    this.tlvs = tlvs;
+    this.commandDetails = commandDetails;
     this.commandNumber = commandDetails[0];
     this.commandType = commandDetails[1];
     this.commandQualifier = commandDetails[2];

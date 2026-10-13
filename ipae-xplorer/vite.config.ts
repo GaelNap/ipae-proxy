@@ -1,7 +1,7 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
-import { ipaeSimPlugin } from './bolt/vite-plugin';
+import { ipaeSimPlugin } from './bolt/vite-plugin.ts';
 
 // https://vite.dev/config/
 // The host names bolt.new / StackBlitz previews reach the dev server with.

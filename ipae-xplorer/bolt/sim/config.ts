@@ -6,7 +6,7 @@
  * check script runs it headless.
  */
 
-import type { Level } from './log';
+import type { Level } from './log.ts';
 
 /** The CA name the proxy's leaf certificates are issued by (the anchor the card must hold). */
 export const PROXY_CA_NAME = 'Lab MCS ECDSA CA';
