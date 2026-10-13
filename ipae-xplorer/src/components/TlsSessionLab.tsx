@@ -53,7 +53,7 @@ function TextInput({ value, onChange, placeholder, mono = false }: { value: stri
       value={value}
       onChange={e => onChange(e.target.value)}
       placeholder={placeholder}
-      className={`w-full px-3 py-2 bg-[#161a26] border border-[#252a3a] rounded-lg text-xs text-[#c8ccd8] ${mono ? 'font-mono' : ''} placeholder-[#3a4058] focus:outline-none focus:border-[#3b82f6] focus:ring-1 focus:ring-[#3b82f6]/30 transition-colors`}
+      className={`w-full px-3 py-2 bg-[#161a26] border border-[#252a3a] rounded-lg text-xs text-[#c8ccd8] ${mono ? 'font-mono' : ''} placeholder-[#3a4058] focus:outline-hidden focus:border-[#3b82f6] focus:ring-1 focus:ring-[#3b82f6]/30 transition-colors`}
     />
   );
 }
@@ -74,7 +74,7 @@ function HexInput({ label, value, onChange, expected }: { label: string; value: 
         onChange={e => onChange(e.target.value)}
         rows={2}
         spellCheck={false}
-        className="w-full px-3 py-2 bg-[#161a26] border border-[#252a3a] rounded-lg text-xs text-[#5eead4] font-mono placeholder-[#3a4058] focus:outline-none focus:border-[#3b82f6] focus:ring-1 focus:ring-[#3b82f6]/30 transition-colors resize-y"
+        className="w-full px-3 py-2 bg-[#161a26] border border-[#252a3a] rounded-lg text-xs text-[#5eead4] font-mono placeholder-[#3a4058] focus:outline-hidden focus:border-[#3b82f6] focus:ring-1 focus:ring-[#3b82f6]/30 transition-colors resize-y"
       />
     </div>
   );
@@ -288,7 +288,7 @@ export function TlsSessionLab() {
             <select
               value={config.keyShareGroup}
               onChange={ev => update({ keyShareGroup: Number(ev.target.value) })}
-              className="w-full px-3 py-2 bg-[#161a26] border border-[#252a3a] rounded-lg text-xs text-[#c8ccd8] font-mono focus:outline-none focus:border-[#3b82f6] transition-colors"
+              className="w-full px-3 py-2 bg-[#161a26] border border-[#252a3a] rounded-lg text-xs text-[#c8ccd8] font-mono focus:outline-hidden focus:border-[#3b82f6] transition-colors"
             >
               {groupEntries.map(g => (
                 <option key={g.code} value={g.code}>
@@ -305,7 +305,7 @@ export function TlsSessionLab() {
             <select
               value={config.serverCipherSuite}
               onChange={ev => update({ serverCipherSuite: Number(ev.target.value) })}
-              className="w-full px-3 py-2 bg-[#161a26] border border-[#252a3a] rounded-lg text-xs text-[#c8ccd8] font-mono focus:outline-none focus:border-[#3b82f6] transition-colors"
+              className="w-full px-3 py-2 bg-[#161a26] border border-[#252a3a] rounded-lg text-xs text-[#c8ccd8] font-mono focus:outline-hidden focus:border-[#3b82f6] transition-colors"
             >
               <optgroup label="Offered by the client">
                 {suiteEntries.filter(s => config.cipherSuites.includes(s.code)).map(s => (
@@ -372,11 +372,11 @@ export function TlsSessionLab() {
                   <span className="text-xs text-[#c0c4d4] font-medium">{m.label}</span>
                   <span className="text-[10px] text-[#4a5068] font-mono">{parseHexInput(m.hex).length} B</span>
                   {m.edited && (
-                    <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded border bg-[#281d0d] text-[#fbbf24] border-[#40300a]">edited</span>
+                    <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-sm border bg-[#281d0d] text-[#fbbf24] border-[#40300a]">edited</span>
                   )}
                   <button
                     onClick={() => removeMessage(i)}
-                    className="ml-auto p-1 hover:bg-[#252a3a] rounded transition-colors"
+                    className="ml-auto p-1 hover:bg-[#252a3a] rounded-sm transition-colors"
                     title="Remove this message"
                   >
                     <Trash2 className="w-3 h-3 text-[#6b7290]" />
@@ -387,7 +387,7 @@ export function TlsSessionLab() {
                   onChange={ev => editMessage(i, ev.target.value)}
                   rows={2}
                   spellCheck={false}
-                  className="w-full px-3 py-2 bg-[#0b0e17] border border-[#252a3a] rounded-lg text-[11px] text-[#5eead4] font-mono focus:outline-none focus:border-[#3b82f6] focus:ring-1 focus:ring-[#3b82f6]/30 transition-colors resize-y"
+                  className="w-full px-3 py-2 bg-[#0b0e17] border border-[#252a3a] rounded-lg text-[11px] text-[#5eead4] font-mono focus:outline-hidden focus:border-[#3b82f6] focus:ring-1 focus:ring-[#3b82f6]/30 transition-colors resize-y"
                 />
               </div>
             );

@@ -54,7 +54,7 @@ export function FileViewer({ items, formatLabel }: FileViewerProps) {
             placeholder="Filter trace items..."
             value={filter}
             onChange={e => setFilter(e.target.value)}
-            className="w-full pl-10 pr-4 py-2.5 bg-[#161a26] border border-[#252a3a] rounded-lg text-sm text-[#c8ccd8] placeholder-[#3a4058] focus:outline-none focus:border-[#3b82f6] focus:ring-1 focus:ring-[#3b82f6]/30 transition-colors"
+            className="w-full pl-10 pr-4 py-2.5 bg-[#161a26] border border-[#252a3a] rounded-lg text-sm text-[#c8ccd8] placeholder-[#3a4058] focus:outline-hidden focus:border-[#3b82f6] focus:ring-1 focus:ring-[#3b82f6]/30 transition-colors"
           />
         </div>
         <p className="text-xs text-[#4a5068] mt-2">
@@ -95,7 +95,7 @@ export function FileViewer({ items, formatLabel }: FileViewerProps) {
                 <span className="text-[#4a5068] text-[12px] font-mono shrink-0 opacity-0 group-hover:opacity-100 transition-opacity">
                   {String(item.id + 1).padStart(3, '0')}
                 </span>
-                <span className={isOpen ? 'break-words' : 'truncate'}>{item.instructionName}</span>
+                <span className={isOpen ? 'wrap-break-word' : 'truncate'}>{item.instructionName}</span>
               </div>
               <div
                 className="px-4 py-1 text-xs text-[#94a3b8] font-mono truncate border-l border-[#171b27]"

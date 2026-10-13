@@ -55,7 +55,7 @@ function WorkflowPanel({ check, rounds, onShow }: { check: EsipaWorkflowCheck; r
           <div
             key={i}
             onClick={() => s.matched && onShow(s.matched.eventKey)}
-            className={`flex items-center gap-2 text-xs py-0.5 ${s.matched ? 'cursor-pointer hover:bg-[#161a26] rounded' : ''}`}
+            className={`flex items-center gap-2 text-xs py-0.5 ${s.matched ? 'cursor-pointer hover:bg-[#161a26] rounded-sm' : ''}`}
             title={s.matched ? 'Show the exchange' : 'This step was not seen in the log'}
           >
             <span className="w-6 text-right text-[#4a5068]">{i + 1}</span>
@@ -72,7 +72,7 @@ function WorkflowPanel({ check, rounds, onShow }: { check: EsipaWorkflowCheck; r
         <div className="px-4 pb-3">
           <p className="text-[11px] text-[#fbbf24] uppercase tracking-wider font-semibold mb-1">Not in the expected workflow</p>
           {check.unexpected.map((u, i) => (
-            <div key={i} onClick={() => onShow(u.eventKey)} className="flex items-center gap-2 text-xs py-0.5 cursor-pointer hover:bg-[#161a26] rounded" title="Show the exchange">
+            <div key={i} onClick={() => onShow(u.eventKey)} className="flex items-center gap-2 text-xs py-0.5 cursor-pointer hover:bg-[#161a26] rounded-sm" title="Show the exchange">
               <AlertTriangle className="w-3.5 h-3.5 text-[#fbbf24] shrink-0" />
               <span className="font-mono text-[#94a3b8] w-[92px] shrink-0">{clock(u.time)}</span>
               <span className="text-[#fcd34d]">{u.label}</span>

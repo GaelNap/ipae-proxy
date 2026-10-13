@@ -1,5 +1,5 @@
 /**
- * The entry that tools/check-sim.mjs bundles with esbuild: the headless
+ * The entry that tools/check-sim.mjs bundles with Rolldown: the headless
  * virtual bench (bolt/sim) and the app's parser and analyzers, through the
  * same reduction as the samples check (tools/check-samples.entry.ts), so a
  * simulated run is judged exactly like the real sample logs.

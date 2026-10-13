@@ -206,7 +206,7 @@ function MatchDifferences({ match }: { match: PayloadMatch }) {
         <tbody>
           {shown.map((d, i) => (
             <tr key={i} className="border-t border-[#171b27]">
-              <td className="px-2 py-1 text-[#c8ccd8] break-words">
+              <td className="px-2 py-1 text-[#c8ccd8] wrap-break-word">
                 {d.path || '(root)'}
                 <span className={`ml-1.5 ${d.kind === 'missing' ? 'text-[#f87171]' : d.kind === 'extra' ? 'text-[#fbbf24]' : 'text-[#4a5068]'}`}>
                   {d.kind === 'missing' ? 'missing' : d.kind === 'extra' ? 'unexpected' : d.kind === 'type' ? 'type differs' : ''}
@@ -338,7 +338,7 @@ export function Asn1Parser({ onSaveFile }: Asn1ParserProps) {
               rows={4}
               spellCheck={false}
               placeholder="e.g. BF 4F 3A 5A 10 89 04 40 32 … — several BER payloads may follow one another"
-              className="w-full px-3 py-2 bg-[#0b0e17] border border-[#252a3a] rounded-lg text-xs text-[#5eead4] font-mono placeholder-[#3a4058] focus:outline-none focus:border-[#3b82f6] focus:ring-1 focus:ring-[#3b82f6]/30 transition-colors resize-y"
+              className="w-full px-3 py-2 bg-[#0b0e17] border border-[#252a3a] rounded-lg text-xs text-[#5eead4] font-mono placeholder-[#3a4058] focus:outline-hidden focus:border-[#3b82f6] focus:ring-1 focus:ring-[#3b82f6]/30 transition-colors resize-y"
             />
           </div>
 
@@ -348,7 +348,7 @@ export function Asn1Parser({ onSaveFile }: Asn1ParserProps) {
               <select
                 value={rootType}
                 onChange={e => setRootType(e.target.value)}
-                className="w-full px-3 py-2 bg-[#161a26] border border-[#252a3a] rounded-lg text-xs text-[#c8ccd8] font-mono focus:outline-none focus:border-[#3b82f6] transition-colors"
+                className="w-full px-3 py-2 bg-[#161a26] border border-[#252a3a] rounded-lg text-xs text-[#c8ccd8] font-mono focus:outline-hidden focus:border-[#3b82f6] transition-colors"
               >
                 <option value="auto">Auto-detect PDU type</option>
                 <option value="generic">Generic BER dump (no schema)</option>
@@ -427,7 +427,7 @@ export function Asn1Parser({ onSaveFile }: Asn1ParserProps) {
                   <AlertTriangle className="w-3.5 h-3.5" /> the text field changed since — run the comparison again
                 </span>
               )}
-              <button onClick={() => setComparison(null)} title="Close the comparison" className="ml-auto p-1 rounded text-[#6b7290] hover:text-[#c0c4d4] hover:bg-[#252a3a] transition-colors">
+              <button onClick={() => setComparison(null)} title="Close the comparison" className="ml-auto p-1 rounded-sm text-[#6b7290] hover:text-[#c0c4d4] hover:bg-[#252a3a] transition-colors">
                 <X className="w-3.5 h-3.5" />
               </button>
             </div>
@@ -633,7 +633,7 @@ export function Asn1Parser({ onSaveFile }: Asn1ParserProps) {
                                 toggleRoot(row.root);
                               }}
                               title={checked ? 'Leave this structure out of the JSON export' : 'Include this structure in the JSON export'}
-                              className="p-0.5 hover:bg-[#252a3a] rounded shrink-0"
+                              className="p-0.5 hover:bg-[#252a3a] rounded-sm shrink-0"
                             >
                               {checked ? <CheckSquare className="w-3.5 h-3.5 text-[#93c5fd]" /> : <Square className="w-3.5 h-3.5 text-[#4a5068]" />}
                             </button>
@@ -644,7 +644,7 @@ export function Asn1Parser({ onSaveFile }: Asn1ParserProps) {
                                 e.stopPropagation();
                                 toggle(row.path);
                               }}
-                              className="p-0.5 hover:bg-[#252a3a] rounded shrink-0"
+                              className="p-0.5 hover:bg-[#252a3a] rounded-sm shrink-0"
                             >
                               <ChevronRight
                                 className={`w-3.5 h-3.5 text-[#6b7290] transition-transform ${collapsed.has(row.path) ? '' : 'rotate-90'}`}
@@ -663,7 +663,7 @@ export function Asn1Parser({ onSaveFile }: Asn1ParserProps) {
                           {node.tagHex && <span className="text-[#4a5068] font-mono ml-1.5">{node.tagHex}</span>}
                         </div>
                         <div className="px-3 py-1 min-w-0">
-                          <span className="text-[#c0c4d4] break-words">
+                          <span className="text-[#c0c4d4] wrap-break-word">
                             {node.value ?? (row.hasChildren ? <span className="text-[#4a5068]">{node.children!.length} item(s)</span> : '')}
                           </span>
                           {node.error && <span className="text-[#f87171]">{node.value ? ' — ' : ''}{node.error}</span>}

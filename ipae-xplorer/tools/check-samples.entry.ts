@@ -1,5 +1,5 @@
 /**
- * The entry that tools/check-samples.mjs bundles with esbuild: the parser and
+ * The entry that tools/check-samples.mjs bundles with Rolldown: the parser and
  * the analyzers of the app, plus one function that runs them over the text of
  * a sample log and reduces the result to plain counts and names — what the
  * checker prints and asserts. The reduction lives here, in TypeScript, so that

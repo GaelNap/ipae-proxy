@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
  * Checks the virtual bench of bolt/ with the app's own parser and analyzers,
- * outside the browser: bundles tools/check-sim.entry.ts with esbuild (a
- * dependency of vite), runs the scenarios headless at high speed, then runs
+ * outside the browser: bundles tools/check-sim.entry.ts with Rolldown (Vite's
+ * own bundler), runs the scenarios headless at high speed, then runs
  * parseIpaeLogFile, extractApduItems, analyzeModemLog, analyzeProxyLog and
  * buildTimeline over the lines each run produced, prints what they yield and
  * asserts what each scenario must show:
@@ -27,12 +27,11 @@
  *
  * Exit status 1 when an assertion fails.
  */
-import { createRequire } from 'module';
-import { execFileSync } from 'child_process';
 import { mkdirSync, unlinkSync, writeFileSync } from 'fs';
 import { dirname, join, resolve } from 'path';
 import { tmpdir } from 'os';
 import { fileURLToPath, pathToFileURL } from 'url';
+import { bundleEntry } from './bundle-entry.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
@@ -50,23 +49,6 @@ const SPEED = 50;
 const entry = resolve(root, 'tools/check-sim.entry.ts');
 const bundle = join(tmpdir(), `ipae-check-sim-${process.pid}.mjs`);
 
-async function bundleEntry() {
-  let esbuild;
-  try {
-    esbuild = createRequire(`${root}/`)('esbuild');
-  } catch {
-    esbuild = undefined;
-  }
-  if (esbuild) {
-    await esbuild.build({ entryPoints: [entry], bundle: true, platform: 'node', format: 'esm', loader: { '.asn': 'text' }, outfile: bundle, logLevel: 'warning' });
-    return;
-  }
-  execFileSync('npx', ['esbuild', '--bundle', '--platform=node', '--format=esm', '--loader:.asn=text', `--outfile=${bundle}`, entry], {
-    cwd: root,
-    stdio: ['ignore', 'ignore', 'inherit'],
-    shell: process.platform === 'win32',
-  });
-}
 
 // ---------------------------------------------------------------------------
 // Assertions
@@ -108,7 +90,7 @@ function printReport(r) {
 // ---------------------------------------------------------------------------
 // Run
 
-await bundleEntry();
+await bundleEntry(root, entry, bundle);
 let api;
 try {
   api = await import(pathToFileURL(bundle).href);

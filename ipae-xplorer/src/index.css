@@ -1,45 +1,110 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap')
+layer(base);
 
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+/*
+  Tailwind CSS v4, through the @tailwindcss/vite plugin (vite.config.ts).
 
-* {
-  margin: 0;
-  padding: 0;
-  box-sizing: border-box;
+  The sources are named here instead of detected: automatic detection starts
+  from the working directory, which is the repository root when the app runs
+  from there (bolt.new, StackBlitz), and would scan the Python package, the
+  docs and the sample logs. These are the files the v3 config scanned. Paths
+  are relative to this file.
+*/
+@import 'tailwindcss' source(none);
+@source '../index.html';
+@source '../src';
+@source '../bolt/ui';
+
+@theme {
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', 'Fira Code', 'Consolas', monospace;
+
+  /*
+    The line heights of the v3 type scale. v4 gives them as unitless ratios
+    (text-xs: 1.333), which an element's children then multiply by their own
+    font size: a text-[11px] span in a text-xs row got 14.7px instead of the
+    16px it inherited in v3, and every table row of the app shrank. The v3
+    values are lengths, inherited as they are.
+  */
+  --text-xs--line-height: 1rem;
+  --text-sm--line-height: 1.25rem;
+  --text-base--line-height: 1.5rem;
+  --text-lg--line-height: 1.75rem;
+  --text-xl--line-height: 1.75rem;
+  --text-2xl--line-height: 2rem;
+  --text-3xl--line-height: 2.25rem;
+  --text-4xl--line-height: 2.5rem;
 }
 
-html, body, #root {
-  height: 100%;
-  background-color: #0b0e17;
-  color: #e4e6ed;
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-}
+/*
+  Everything below lives in the base layer. Tailwind v4 emits its utilities
+  in cascade layers, and a rule outside any layer wins over every layered
+  rule whatever its specificity: an unlayered `* { padding: 0 }` would cancel
+  every p-*, m-* … utility of the app.
+*/
+@layer base {
+  /*
+    Defaults Tailwind v4 changed, kept as they were in v3 so the app looks
+    and behaves the same (Tailwind's upgrade guide, "Changes from v3").
+  */
 
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
+  /* v3 borders defaulted to gray-200, v4 to currentcolor. */
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--color-gray-200, currentcolor);
+  }
 
-::-webkit-scrollbar-track {
-  background: transparent;
-}
+  /* v3 placeholders were gray-400, v4 use the text color at 50 %. */
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--color-gray-400);
+  }
 
-::-webkit-scrollbar-thumb {
-  background: #252a3a;
-  border-radius: 3px;
-}
+  /* v3 gave buttons a pointer cursor, v4 leaves the browser default. */
+  button:not(:disabled),
+  [role='button']:not(:disabled) {
+    cursor: pointer;
+  }
 
-::-webkit-scrollbar-thumb:hover {
-  background: #3a4058;
-}
+  /* The app's own base styles. */
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+  }
 
-.font-mono {
-  font-family: 'JetBrains Mono', 'Fira Code', 'Consolas', monospace;
-}
+  html,
+  body,
+  #root {
+    height: 100%;
+    background-color: #0b0e17;
+    color: #e4e6ed;
+    font-family: var(--font-sans);
+  }
 
-::selection {
-  background-color: #3b82f6;
-  color: #ffffff;
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: #252a3a;
+    border-radius: 3px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: #3a4058;
+  }
+
+  ::selection {
+    background-color: #3b82f6;
+    color: #ffffff;
+  }
 }

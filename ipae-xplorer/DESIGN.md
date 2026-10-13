@@ -150,7 +150,7 @@ SUP `spawn` (role, pid), `child_exit` (role, code), `give_up`, `shutdown_childre
 
 ```
 ipae-xplorer/
-  index.html, package.json, vite/tailwind/postcss/tsconfig/eslint configs
+  index.html, package.json, vite/tsconfig/eslint configs (Tailwind CSS v4 is configured in src/index.css)
   public/servers.ini            names for addresses (127.0.0.1:8443 = local proxy, eIM hosts…)
   public/asn1-workflow.ini      expected ASN.1 workflow for the ASN.1 parser tab
   local-bridge/
@@ -644,8 +644,8 @@ script must run from the repo root with `python tools/simulate_run.py` (from
 - `npm run typecheck`, `npm run lint`, `npm run build` clean.
 - A Node script `tools/check-samples.mjs` that loads `samples/*.jsonl` through
   the parser and analyzers (via `vite-node` or a tsx one-off; use
-  `npx tsx` only if already available — otherwise compile with `esbuild`
-  from vite's dependencies) and prints the counts, asserting: the modem log
+  `npx tsx` only if already available — otherwise bundle with Rolldown,
+  the bundler Vite 8 is built on: tools/bundle-entry.mjs) and prints the counts, asserting: the modem log
   yields ≥ 2 channel events, ≥ 1 tac success, ≥ 1 timer expired, 1 card lost;
   the proxy log yields ≥ 1 DNS event, ≥ 2 TLS events (1 ok, 1 failed
   handshake), ≥ 2 HTTP events with decoded ESipa names.

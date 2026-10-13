@@ -251,7 +251,7 @@ const EventRow = memo(function EventRow({ e, zebra, isOpen, fileName, onToggle }
             {e.event}
           </span>
         </div>
-        <div className={`px-3 py-1 text-xs border-l border-[#171b27] min-w-0 ${isOpen ? 'break-words' : 'truncate whitespace-nowrap'}`}>
+        <div className={`px-3 py-1 text-xs border-l border-[#171b27] min-w-0 ${isOpen ? 'wrap-break-word' : 'truncate whitespace-nowrap'}`}>
           <MainFields e={e} />
         </div>
         <div className="px-3 py-1 border-l border-[#171b27] min-w-0 flex items-center">
@@ -399,7 +399,7 @@ export function EventList({ log, live }: { log: IpaeLog; live?: EventListLive })
             placeholder="Filter events (event name, field value, hex, error text…)"
             value={filter}
             onChange={e => changeFilter(e.target.value)}
-            className="w-full pl-10 pr-4 py-2.5 bg-[#161a26] border border-[#252a3a] rounded-lg text-sm text-[#c8ccd8] placeholder-[#3a4058] focus:outline-none focus:border-[#3b82f6] focus:ring-1 focus:ring-[#3b82f6]/30 transition-colors"
+            className="w-full pl-10 pr-4 py-2.5 bg-[#161a26] border border-[#252a3a] rounded-lg text-sm text-[#c8ccd8] placeholder-[#3a4058] focus:outline-hidden focus:border-[#3b82f6] focus:ring-1 focus:ring-[#3b82f6]/30 transition-colors"
           />
         </div>
         {(processes.length > 0 || levels.length > 0) && (

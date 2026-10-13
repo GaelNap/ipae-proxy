@@ -196,7 +196,7 @@ export function PayloadView({ title, hex, result, rootType, note, foldDepth = 3 
                   onClick={() => setSelected({ path: row.path, node })}
                   className={`grid grid-cols-[minmax(240px,5fr)_minmax(150px,3fr)_minmax(220px,6fr)] text-[11px] border-t border-[#171b27] cursor-pointer transition-colors ${
                     isSelected ? 'bg-[#3b82f6]/15' : node.error ? 'bg-[#2a0f12]/40 hover:bg-[#2a0f12]/60' : 'hover:bg-[#12151f]'
-                  } ${row.depth === 0 ? 'bg-[#12151f]/60' : ''}`}
+                  } ${row.depth === 0 && !isSelected ? 'bg-[#12151f]/60' : ''}`}
                 >
                   <div className="px-3 py-0.5 flex items-center gap-1 min-w-0" style={{ paddingLeft: `${8 + row.depth * 14}px` }}>
                     {row.hasChildren ? (
@@ -205,7 +205,7 @@ export function PayloadView({ title, hex, result, rootType, note, foldDepth = 3 
                           e.stopPropagation();
                           toggle(row.path);
                         }}
-                        className="p-0.5 hover:bg-[#252a3a] rounded shrink-0"
+                        className="p-0.5 hover:bg-[#252a3a] rounded-sm shrink-0"
                       >
                         <ChevronRight className={`w-3 h-3 text-[#6b7290] transition-transform ${collapsed.has(row.path) ? '' : 'rotate-90'}`} />
                       </button>
@@ -221,7 +221,7 @@ export function PayloadView({ title, hex, result, rootType, note, foldDepth = 3 
                     {node.tagHex && <span className="text-[#4a5068] font-mono ml-1.5">{node.tagHex}</span>}
                   </div>
                   <div className="px-3 py-0.5 min-w-0">
-                    <span className="text-[#c0c4d4] break-words">
+                    <span className="text-[#c0c4d4] wrap-break-word">
                       {node.value ?? (row.hasChildren ? <span className="text-[#4a5068]">{node.children!.length} item(s)</span> : '')}
                     </span>
                     {node.error && <span className="text-[#f87171]">{node.value ? ' — ' : ''}{node.error}</span>}

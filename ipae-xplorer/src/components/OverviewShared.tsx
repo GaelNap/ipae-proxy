@@ -103,14 +103,14 @@ export function StatBox({ icon: Icon, label, value, sub, tone, title }: { icon: 
         {label}
       </div>
       <p className={`text-xl font-mono font-semibold mt-1 ${color}`}>{value}</p>
-      {sub && <p className="text-[11px] text-[#6b7290] mt-0.5 break-words">{sub}</p>}
+      {sub && <p className="text-[11px] text-[#6b7290] mt-0.5 wrap-break-word">{sub}</p>}
     </div>
   );
 }
 
 /** The small upper-case badge of an event kind (or of a process, a component…). */
 export function KindBadge({ label, className }: { label: string; className: string }) {
-  return <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded border tracking-wider shrink-0 ${className}`}>{label}</span>;
+  return <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-sm border tracking-wider shrink-0 ${className}`}>{label}</span>;
 }
 
 /** The toggles over a list: one chip per kind with its count, dimmed when the kind is hidden. */
@@ -368,7 +368,7 @@ export function LogLinesTable({ events, maxRows = LOG_LINES_LIMIT }: { events: I
                 <td className="px-3 py-1 font-mono text-[#c8ccd8] break-all">{e.event}</td>
                 <td className="px-3 py-1">
                   <div className="flex items-start gap-1 min-w-0">
-                    <span className="min-w-0 break-words">
+                    <span className="min-w-0 wrap-break-word">
                       {fields.length === 0 ? (
                         <span className="text-[#4a5068]">—</span>
                       ) : (
@@ -513,7 +513,7 @@ export function TextFilter({ value, onChange, placeholder }: { value: string; on
         placeholder={placeholder}
         value={value}
         onChange={e => onChange(e.target.value)}
-        className="w-full pl-10 pr-4 py-2.5 bg-[#161a26] border border-[#252a3a] rounded-lg text-sm text-[#c8ccd8] placeholder-[#3a4058] focus:outline-none focus:border-[#3b82f6] focus:ring-1 focus:ring-[#3b82f6]/30 transition-colors"
+        className="w-full pl-10 pr-4 py-2.5 bg-[#161a26] border border-[#252a3a] rounded-lg text-sm text-[#c8ccd8] placeholder-[#3a4058] focus:outline-hidden focus:border-[#3b82f6] focus:ring-1 focus:ring-[#3b82f6]/30 transition-colors"
       />
     </div>
   );

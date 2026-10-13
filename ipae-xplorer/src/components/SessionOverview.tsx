@@ -94,7 +94,7 @@ function ChannelTypePill({ kind, label }: { kind: OpenChannelType; label: string
 function KindBadge({ kind }: { kind: SectionId }) {
   const badge = KIND_BADGES[kind];
   return (
-    <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded border tracking-wider shrink-0 ${badge.className}`}>
+    <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-sm border tracking-wider shrink-0 ${badge.className}`}>
       {badge.label}
     </span>
   );
@@ -875,7 +875,7 @@ function CompactList({ events, ctx, expanded, onToggle }: { events: TimelineEven
                   <div className="pl-2 pr-1 py-1.5 flex items-center min-w-0">
                     <KindBadge kind={line.kind} />
                   </div>
-                  <div className="px-2 py-1.5 min-w-0 text-[11px] break-words">{line.main}</div>
+                  <div className="px-2 py-1.5 min-w-0 text-[11px] wrap-break-word">{line.main}</div>
                   <div className="px-2 py-1.5 font-mono text-[11px] text-[#94a3b8] truncate" title={line.start}>{line.start || '—'}</div>
                   <div className="px-2 py-1.5 font-mono text-[11px] text-[#94a3b8] truncate" title={line.end}>{line.end || '—'}</div>
                   <div className="px-2 py-1.5 font-mono text-[11px] text-[#c8ccd8] truncate">{line.duration || '—'}</div>
@@ -1071,7 +1071,7 @@ export function SessionOverview({ items }: SessionOverviewProps) {
               placeholder="Filter overview (IP, server name, APN, MCC, ICCID, time...)"
               value={filter}
               onChange={e => setFilter(e.target.value)}
-              className="w-full pl-10 pr-4 py-2.5 bg-[#161a26] border border-[#252a3a] rounded-lg text-sm text-[#c8ccd8] placeholder-[#3a4058] focus:outline-none focus:border-[#3b82f6] focus:ring-1 focus:ring-[#3b82f6]/30 transition-colors"
+              className="w-full pl-10 pr-4 py-2.5 bg-[#161a26] border border-[#252a3a] rounded-lg text-sm text-[#c8ccd8] placeholder-[#3a4058] focus:outline-hidden focus:border-[#3b82f6] focus:ring-1 focus:ring-[#3b82f6]/30 transition-colors"
             />
           </div>
           <div className="flex rounded-lg border border-[#252a3a] overflow-hidden shrink-0">

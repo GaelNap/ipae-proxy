@@ -18,7 +18,7 @@ export function CopyButton({ text, alwaysVisible = false }: { text: string; alwa
   return (
     <button
       onClick={handleCopy}
-      className={`${alwaysVisible ? 'opacity-60 hover:opacity-100' : 'opacity-0 group-hover:opacity-100'} p-1 hover:bg-[#252a3a] rounded transition-all shrink-0`}
+      className={`${alwaysVisible ? 'opacity-60 hover:opacity-100' : 'opacity-0 group-hover:opacity-100'} p-1 hover:bg-[#252a3a] rounded-sm transition-all shrink-0`}
       title="Copy to clipboard"
     >
       {copied ? (

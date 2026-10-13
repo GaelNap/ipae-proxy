@@ -684,7 +684,7 @@ export function ActionPanel({
 
         {loadError && (
           <ResultCard title="Nothing loaded" tone="warning" onClose={() => setLoadError('')}>
-            <p className="text-xs text-[#fcd34d] pl-6 break-words">{loadError}</p>
+            <p className="text-xs text-[#fcd34d] pl-6 wrap-break-word">{loadError}</p>
           </ResultCard>
         )}
 

@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
+import tailwindcss from '@tailwindcss/vite';
 import { ipaeSimPlugin } from './ipae-xplorer/bolt/vite-plugin';
 
 // The repository as one Vite project, for bolt.new and StackBlitz: their
@@ -16,7 +17,7 @@ const PREVIEW_HOSTS = ['.webcontainer-api.io', '.webcontainer.io', '.stackblitz.
 
 export default defineConfig({
   root: 'ipae-xplorer',
-  plugins: [react(), ipaeSimPlugin()],
+  plugins: [react(), tailwindcss(), ipaeSimPlugin()],
   server: { allowedHosts: PREVIEW_HOSTS },
   preview: { allowedHosts: PREVIEW_HOSTS },
   optimizeDeps: {

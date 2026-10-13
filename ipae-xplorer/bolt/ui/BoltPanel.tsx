@@ -19,7 +19,7 @@ const DOT: Record<string, string> = {
   idle: 'bg-[#4a5068]',
 };
 
-const field = 'w-full bg-[#0b0e17] border border-[#252a3a] rounded-md px-2 py-1 text-xs text-[#e4e6ed] focus:outline-none focus:border-[#3b82f6] disabled:opacity-50';
+const field = 'w-full bg-[#0b0e17] border border-[#252a3a] rounded-md px-2 py-1 text-xs text-[#e4e6ed] focus:outline-hidden focus:border-[#3b82f6] disabled:opacity-50';
 const label = 'text-[11px] text-[#8b92a8]';
 const button = 'flex items-center gap-1.5 text-[11px] px-2.5 py-1.5 rounded-lg border bg-[#161a26] border-[#252a3a] text-[#c0c4d4] hover:text-white hover:border-[#3b82f6] transition-colors disabled:opacity-40 disabled:hover:border-[#252a3a]';
 const section = 'text-[11px] text-[#6b7290] uppercase tracking-wider font-semibold';
@@ -161,7 +161,7 @@ export function BoltPanel() {
               <Globe className="w-3 h-3" /> DNS lookup
             </button>
           </div>
-          {bench.message && <p className="text-[11px] text-[#93c5fd] break-words">{bench.message}</p>}
+          {bench.message && <p className="text-[11px] text-[#93c5fd] wrap-break-word">{bench.message}</p>}
         </div>
 
         {cfg && (

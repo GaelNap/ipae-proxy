@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
  * Checks the sample logs with the app's own parser and analyzers, outside the
- * browser (DESIGN.md §9): bundles tools/check-samples.entry.ts with esbuild
- * (a dependency of vite, nothing to install), then runs parseIpaeLogFile,
+ * browser (DESIGN.md §9): bundles tools/check-samples.entry.ts with Rolldown
+ * (Vite's own bundler, nothing to install), then runs parseIpaeLogFile,
  * extractApduItems, analyzeModemLog, analyzeProxyLog and buildTimeline over
  * every sample file, prints what each yields — format, process, events,
  * errors, hex, APDU items, kinds, stats, decoded ESipa bodies — and asserts
@@ -23,12 +23,11 @@
  *
  * Exit status 1 when an assertion fails or a required file is missing.
  */
-import { createRequire } from 'module';
-import { execFileSync } from 'child_process';
 import { existsSync, readFileSync, unlinkSync } from 'fs';
 import { dirname, join, relative, resolve } from 'path';
 import { tmpdir } from 'os';
 import { fileURLToPath, pathToFileURL } from 'url';
+import { bundleEntry } from './bundle-entry.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
@@ -43,34 +42,8 @@ const keepBundle = args.includes('--keep-bundle');
 // The bundle
 
 const entry = resolve(root, 'tools/check-samples.entry.ts');
-const bundle = join(tmpdir(), 'ipae-check.mjs');
+const bundle = join(tmpdir(), `ipae-check-samples-${process.pid}.mjs`);
 
-/** esbuild's API when the package resolves from the project (vite brings it), else the CLI through npx. */
-async function bundleEntry() {
-  let esbuild;
-  try {
-    esbuild = createRequire(`${root}/`)('esbuild');
-  } catch {
-    esbuild = undefined;
-  }
-  if (esbuild) {
-    await esbuild.build({
-      entryPoints: [entry],
-      bundle: true,
-      platform: 'node',
-      format: 'esm',
-      loader: { '.asn': 'text' },
-      outfile: bundle,
-      logLevel: 'warning',
-    });
-    return;
-  }
-  execFileSync('npx', ['esbuild', '--bundle', '--platform=node', '--format=esm', '--loader:.asn=text', `--outfile=${bundle}`, entry], {
-    cwd: root,
-    stdio: ['ignore', 'ignore', 'inherit'],
-    shell: process.platform === 'win32',
-  });
-}
 
 // ---------------------------------------------------------------------------
 // Assertions
@@ -127,7 +100,7 @@ function printReport(r) {
 // ---------------------------------------------------------------------------
 // Run
 
-await bundleEntry();
+await bundleEntry(root, entry, bundle);
 let api;
 try {
   api = await import(pathToFileURL(bundle).href);
