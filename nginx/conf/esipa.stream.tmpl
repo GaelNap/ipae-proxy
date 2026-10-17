@@ -9,6 +9,7 @@ ${JS_IMPORT}
     log_format esipa_session escape=json '{"timestamp":"$$time_iso8601","connection":$$connection,'
         '"client":"$$remote_addr:$$remote_port","status":$$status,"ssl_server_name":"$$ssl_server_name",'
         '"ssl_protocol":"$$ssl_protocol","ssl_cipher":"$$ssl_cipher","ssl_session_reused":"$$ssl_session_reused",'
+        '"ssl_client_verify":"$$ssl_client_verify",'
         '"upstream":"$$upstream_addr","upstream_connect_time":"$$upstream_connect_time",'
         '"bytes_received":$$bytes_received,"bytes_sent":$$bytes_sent,"session_time":"$$session_time"}';
 

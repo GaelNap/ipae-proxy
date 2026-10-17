@@ -257,6 +257,21 @@ def render(settings: dict, settings_path: Path, secrets: Path, out: Path,
             "        proxy_ssl_server_name on;",
         ])
 
+    # Phase 5: a card that presents a client certificate. `optional` records
+    # $ssl_client_verify in the session log without refusing anyone.
+    verify_client = tls.get("ssl_verify_client", "off")
+    client_ca = tls.get("ssl_client_certificate") or ""
+    if verify_client != "off" and not client_ca:
+        raise RenderError('[tls].ssl_verify_client is not "off": set [tls].ssl_client_certificate '
+                          "(the CA the card's client certificate chains to)")
+    if client_ca:
+        ca_path = Path(client_ca)
+        if not ca_path.is_absolute():
+            ca_path = secrets / ca_path
+        ssl_client_certificate = f'        ssl_client_certificate "{_posix(ca_path)}";'
+    else:
+        ssl_client_certificate = ""
+
     server_tmpl = Template((CONF_DIR / "esipa.server.tmpl").read_text(encoding="utf-8"))
     certs_dir = out / "certs"
     blocks: list[str] = []
@@ -277,7 +292,8 @@ def render(settings: dict, settings_path: Path, secrets: Path, out: Path,
             SSL_SESSION_CACHE=tls.get("ssl_session_cache", "shared:ESIPA:1m"),
             SSL_SESSION_TICKETS=tls.get("ssl_session_tickets", "on"),
             SSL_HANDSHAKE_TIMEOUT=tls.get("ssl_handshake_timeout", "60s"),
-            SSL_VERIFY_CLIENT=tls.get("ssl_verify_client", "off"),
+            SSL_VERIFY_CLIENT=verify_client,
+            SSL_CLIENT_CERTIFICATE=ssl_client_certificate,
             PROXY_CONNECT_TIMEOUT=to.get("proxy_connect_timeout", "15s"),
             PROXY_TIMEOUT=to.get("proxy_timeout", "600s"),
             PROXY_BUFFER_SIZE=to.get("proxy_buffer_size", "8k"),
@@ -312,8 +328,11 @@ def render(settings: dict, settings_path: Path, secrets: Path, out: Path,
 
     vps = settings.get("vps")
     if vps:
+        allow = vps.get("allow") or []
+        access = "\n".join(f"        allow {cidr};" for cidr in allow) + ("\n        deny all;" if allow else "")
         text = Template((CONF_DIR / "vps-relay.stream.tmpl").read_text(encoding="utf-8")).substitute(
-            VPS_LISTEN=vps.get("listen", "0.0.0.0:443"), VPS_LAPTOP=vps["laptop"])
+            VPS_LISTEN=vps.get("listen", "0.0.0.0:443"), VPS_LAPTOP=vps["laptop"],
+            VPS_LIMIT_CONN=int(vps.get("limit_conn", 4)), VPS_ACCESS=access)
         vps_path = out / "vps-relay.conf"
         vps_path.write_text(text, encoding="utf-8")
         written["vps-relay.conf"] = vps_path

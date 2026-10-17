@@ -4,7 +4,7 @@ Companion to `docs/NGINX_PROXY_PLAN.md`. This file records the Phase 0 (§1)
 discovery and decisions, and will grow into "the exact setup that worked"
 (plan §1.6, §8). It is the single sheet the author rebuilds the bench from.
 
-- **Status**: Phase 0 complete; Phases 1–3 delivered (§10–§12). Decisions below; items the author must still
+- **Status**: Phase 0 complete; Phases 1–3 delivered (§10–§12); Phase 4 prepared with its runbook (§13); Phase 5 hooks prepared (§14). Decisions below; items the author must still
   confirm are marked **UNKNOWN**; defaults taken in the author's absence are
   marked **ASSUMED** (plan "rules of engagement").
 - **Branch**: work on `claude/nginx-proxy-impl` (cut from `claude/nginx-proxy-plan`).
@@ -210,21 +210,10 @@ Secrets live only under `$IPAE_LAB_SECRETS` (plan §3.2); the pre-commit hook an
 
 ---
 
-## 9. Next steps (provisional; tools arrive in later phases)
+## 9. Next steps
 
-Phase 1 delivers `pki.py` and `secrets_doctor.py`; Phase 2 `render.py` and the
-nginx templates; Phase 3 the §2.5 adapter and the converter. Before the first
-card trial the author will run (final command list to be confirmed at the end):
-
-```
-python tools/secrets_doctor.py           # K1/K2/K3/K4 present, perms, fingerprints vs the card
-python nginx/render.py                    # settings + $IPAE_LAB_SECRETS → rendered nginx conf
-nginx -t -c <rendered.conf>               # config check
-python -m ipae_terminal_proxy proxy --tls-mode plain   # the §2.5 capture adapter (P3)
-```
-
-(The njs converter `tools/nginx_trace_to_proxy.py --follow` is only needed on
-P1/P2; on P3 the adapter writes the `logs/proxy_*` folder directly.)
+All tools are delivered (§10–§12). The ordered command list for the laptop,
+up to the first card trial, is the runbook of **§13**.
 
 ---
 
@@ -450,6 +439,114 @@ copy nginx\adapter.example.toml nginx\adapter.toml       REM edit mitm_upstream_
 python -m ipae_terminal_proxy.cli proxy --config nginx\adapter.toml       REM listens on 127.0.0.1:8081
 python tools\nginx_trace_to_proxy.py --follow --nginx-dir <log_dir>\nginx --log-dir logs-nginx   REM TLS facts, separate root
 ```
+
+---
+
+## 13. Phase 4 — real setup and first card trial (prepared here, run on the laptop)
+
+Everything that does not need the card, the reader, MS4G or the laptop's nginx
+was prepared and tested here; the trial itself is the author's.
+
+Prepared:
+
+- `tools/render_eim_config.py` (plan Phase 4 step 2): imports the eIM's material
+  into `$IPAE_LAB_SECRETS/eim/` — K3 `eim_cert` (never overwritten without
+  `--i-know-this-reloads-the-card`: its public key is the card's
+  `eimPublicKeyData`), K4 `esipa_tls` (`--force` to rotate; the adapter pins it),
+  K5 `root_ci/` — and renders `eim.lab.json` from the eIM's own
+  `config/eim.json` as a template: every key preserved, loopback binds for
+  ESipa and REST, absolute paths, **TLS kept** (option B), `counter_value`.
+  Prints the K3 SPKI fingerprint to compare with the card. `tests/test_eim_config.py`.
+- `secrets_doctor.py` now checks K3/K4/K5, every path of `eim.lab.json`, and
+  `--strict` is the gate before the card.
+- The card-side checklist in `nginx/README.md`; the eIM runs its config file
+  from `argv[1]` (`src/main.cpp`), built with `cmake -S . -B build && cmake
+  --build build` (`doc/build.md`); the executable is `build/onomondo_eim`.
+
+### Runbook (Windows cmd; P3, option B, mounting A)
+
+```
+REM 0. once per clone
+git config core.hooksPath tools\git-hooks
+set IPAE_LAB_SECRETS=%USERPROFILE%\.ipae-lab
+
+REM 1. PKI (Phase 1 step 2): the CA the card trusts, then K2
+python tools\pki.py import-ca <lab-ca.crt> <lab-ca.key>
+REM    (no CA yet? python tools\pki.py init-ca --i-know-this-reloads-the-card, then load pki\anchor.der into the card)
+python tools\read_eim_config.py --raw                       REM eimFqdn, anchor type + SHA-256, eimPublicKeyData, counterValue
+python tools\pki.py issue-leaf --fqdn localhost.des.com
+python tools\pki.py manifest --fqdn localhost.des.com --card-fingerprint <SHA-256 from the card> --card-fqdn localhost.des.com
+python tools\pki.py check    --fqdn localhost.des.com --card-fingerprint <same> --card-fqdn localhost.des.com
+
+REM 2. eIM (Phase 4 step 2): build with the raised keep-alive, import K3/K4/K5, render its lab config
+cd <onomondo-eim-cpp>
+cmake -S . -B build -DCMAKE_CXX_FLAGS=-DCPPHTTPLIB_KEEPALIVE_TIMEOUT_SECOND=600
+cmake --build build
+cd <ipae-proxy>
+python tools\render_eim_config.py --template <onomondo-eim-cpp>\config\eim.json --import-from <onomondo-eim-cpp>\config --counter-value 1
+REM    -> "K3 SPKI sha256" must equal the card's eimPublicKeyData; counter_value consistent with the card's counterValue
+
+REM 3. nginx (Phase 2)
+copy nginx\settings.example.toml nginx\settings.toml
+REM    edit: platform "windows", listen = <address Acrylic answers for localhost.des.com>:443, upstream 127.0.0.1:8081, capture "adapter", log_dir
+python nginx\render.py --check --nginx C:\nginx\nginx.exe
+
+REM 4. the gate before the card (must end with PASS)
+python tools\secrets_doctor.py --fqdn localhost.des.com --strict
+
+REM 5. start, in this order, each in its own window
+<onomondo-eim-cpp>\build\onomondo_eim %IPAE_LAB_SECRETS%\eim\eim.lab.json
+copy nginx\adapter.example.toml nginx\adapter.toml
+REM    edit: mitm_upstream_ca_file = %IPAE_LAB_SECRETS%/eim/esipa_tls.crt (forward slashes)
+python -m ipae_terminal_proxy.cli proxy --config nginx\adapter.toml
+C:\nginx\nginx.exe -p %IPAE_LAB_SECRETS%\nginx -c %IPAE_LAB_SECRETS%\nginx\nginx.conf
+python tools\nginx_trace_to_proxy.py --follow --nginx-dir <log_dir>\nginx --log-dir logs-nginx
+REM    then the ipae-xplorer local bridge (ipae-xplorer\local-bridge) and the web app: they follow logs\proxy_*
+
+REM 6. dry run without the card: the fake card against nginx -> adapter -> the real eIM
+python tools\fake_ipae.py --fqdn localhost.des.com --connect 127.0.0.1:443 --anchor %IPAE_LAB_SECRETS%\pki\anchor.crt
+openssl s_client -connect 127.0.0.1:443 -tls1_2 -cipher ECDHE-ECDSA-AES128-GCM-SHA256 -servername localhost.des.com
+REM    s_client: depth 0 = the K2 subject, no depth 1, cipher ECDHE-ECDSA-AES128-GCM-SHA256
+
+REM 7. MS4G: DNS -> Acrylic (localhost.des.com = the `listen` address); trigger GetEimPackage from the card
+```
+
+Read the result in this order: `<log_dir>\nginx\error.log` (the handshake:
+`SSL_do_handshake() failed … alert …` means the card refused K2 → `pki.py check
+--card-fingerprint`), `<log_dir>\nginx\sessions.jsonl` (status, SNI, cipher,
+bytes), then the web app on `logs\proxy_*` (the adapter's clear text: HTTP /
+ESipa). Expected first exchange: `GetEimPackage` → `noEimPackageAvailable`,
+then `HandleNotification` on the **same** connection.
+
+Afterwards, record here every value that worked and every tunable moved from
+its default (record size, session cache/tickets, timeouts, keep-alive), and
+paste `card_contract.py`'s output from the real logs into §1.
+
+Still **UNKNOWN** until the laptop: the address Acrylic returns and MS4G's DNS
+value (§3); the real card's idle gaps, client certificate and resumption (§1);
+the card's anchor fingerprint and `eimPublicKeyData` (§2).
+
+---
+
+## 14. Phase 5 — hardening (hooks prepared; field validation after Phase 4)
+
+- **Client certificate**: `[tls].ssl_verify_client = "optional"` +
+  `[tls].ssl_client_certificate` render `ssl_client_certificate` and the session
+  log always carries `ssl_client_verify` (empty when off), for a future card
+  that presents one. Off by default (ASSUMED §7).
+- **Exposure (T1 only)**: the VPS template now has `limit_conn_zone` /
+  `limit_conn` (`[vps].limit_conn`, default 4 per source) and `allow …; deny
+  all;` from `[vps].allow`. Not needed for the MS4G local topology.
+- **eIM REST API never exposed**: `render_eim_config.py` forces `rest_ip` and
+  `esipa_ip` to `127.0.0.1`; the doctor warns otherwise.
+- **Rotation**: the converter's `--follow` restarts from offset 0 when a file
+  shrinks (a rotated `trace.jsonl`/`sessions.jsonl`); a `logs/` size guard is
+  **not built**. Rotate `trace.jsonl` by moving it away while nginx runs
+  (`fs.appendFileSync` reopens the path).
+- **Wireshark view of leg #1**: documented in the plan (§4 Phase 5), not built:
+  use the adapter's clear text, or an OpenSSL ≥ 3.5 `SSLKEYLOGFILE` build.
+- Root `README.md` points to the nginx deployment; the Python bench stays the
+  alternative.
 
 ---
 

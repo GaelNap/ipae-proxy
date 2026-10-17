@@ -32,7 +32,13 @@ repository (`secrets/README.md`).
    compiled in, no njs). Check: `nginx -V` lists `--with-stream --with-stream_ssl_module`.
 2. Secrets (`secrets/README.md`): `set IPAE_LAB_SECRETS=%USERPROFILE%\.ipae-lab`,
    `python tools\pki.py import-ca …` (or `init-ca --i-know-this-reloads-the-card`),
-   `python tools\pki.py issue-leaf --fqdn localhost.des.com`, `python tools\secrets_doctor.py`.
+   `python tools\pki.py issue-leaf --fqdn localhost.des.com`; the eIM's own material
+   and lab config: `python tools\render_eim_config.py --template <eim>\config\eim.json
+   --import-from <eim>\config` (K3/K4/K5 into the secrets dir, `eim\eim.lab.json` with
+   loopback binds and TLS kept); then `python tools\secrets_doctor.py --strict`.
+   The eIM is built with `cmake -S . -B build -DCMAKE_CXX_FLAGS=-DCPPHTTPLIB_KEEPALIVE_TIMEOUT_SECOND=600`
+   and started as `build\onomondo_eim %IPAE_LAB_SECRETS%\eim\eim.lab.json`.
+   The complete ordered runbook is `docs/NGINX_SETUP.md` §13.
 3. `copy nginx\settings.example.toml nginx\settings.toml` and edit: `platform = "windows"`,
    `listen` = the address Acrylic returns for the FQDN (`127.0.0.1:443` by default),
    `upstream = "127.0.0.1:8081"` (the Python adapter), `capture = "adapter"`,
@@ -143,3 +149,16 @@ openssl s_client -connect 127.0.0.1:443 -tls1_2 -cipher ECDHE-ECDSA-AES128-GCM-S
 | `bind() to 127.0.0.1:443 failed (10013)` on Windows | console | run elevated, or another service owns 443 |
 | `sessions.jsonl` lines with `status: 500` and an empty `ssl_server_name` | `error.log` | a bare TCP connect/close (a port probe, a scanner) — no TLS handshake happened; harmless |
 | `nginx -t` fails on a `load_module` line | `nginx -V` | wrong module path: set `[nginx].extra_load_modules` or clear it for a static build |
+| `js: esipa_trace: cannot append … Permission denied` (P1/P2) | `error.log` | nginx started as root runs its workers as `nobody`: set `[nginx].user` to the account owning `log_dir` |
+
+## Hardening hooks (Phase 5, prepared)
+
+- A card that presents a **client certificate**: `[tls].ssl_verify_client = "optional"`
+  plus `[tls].ssl_client_certificate = "<CA it chains to>"`; `sessions.jsonl` always
+  carries `ssl_client_verify` (empty when off).
+- **VPS relay (T1)**: `[vps].limit_conn` (concurrent sessions per source, default 4)
+  and `[vps].allow = [...]` (the operator's ranges, then `deny all`).
+- The eIM's REST API and ESipa listener are bound to `127.0.0.1` by
+  `tools/render_eim_config.py`; `secrets_doctor.py` warns otherwise.
+- Rotation: move `trace.jsonl` / `sessions.jsonl` away while nginx runs; the converter's
+  `--follow` restarts from the beginning of a file that shrank.

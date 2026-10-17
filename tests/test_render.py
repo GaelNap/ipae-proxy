@@ -199,12 +199,36 @@ def test_render_capture_njs_only_off_windows(tmp_path, lab):
 def test_render_vps_relay_when_configured(tmp_path, lab):
     settings_path = _settings(tmp_path)
     settings_path.write_text(settings_path.read_text() +
-                             '\n[vps]\nlisten = "0.0.0.0:443"\nlaptop = "10.8.0.2:443"\n')
+                             '\n[vps]\nlisten = "0.0.0.0:443"\nlaptop = "10.8.0.2:443"\n'
+                             'allow = ["203.0.113.0/24", "198.51.100.0/24"]\n')
     settings = render.load_settings(settings_path)
     written = render.render(settings, settings_path, lab, lab / "nginx")
     vps = written["vps-relay.conf"].read_text()
     assert "listen 0.0.0.0:443;" in vps and "proxy_pass 10.8.0.2:443;" in vps
     assert "ssl" not in vps, "the VPS never terminates TLS"
+    assert "limit_conn_zone $binary_remote_addr zone=esipa_conn:1m;" in vps
+    assert "limit_conn esipa_conn 4;" in vps
+    assert "allow 203.0.113.0/24;" in vps and "allow 198.51.100.0/24;" in vps and "deny all;" in vps
+
+
+def test_render_client_certificate_hook(tmp_path, lab):
+    esipa = _render(tmp_path, lab)[0]["esipa.conf"].read_text()
+    assert "ssl_verify_client off;" in esipa and "ssl_client_certificate" not in esipa
+    assert '"ssl_client_verify":"$ssl_client_verify"' in esipa, "always logged (empty when off)"
+
+    settings_path = _settings(tmp_path)
+    text = settings_path.read_text().replace('ssl_verify_client = "off"', 'ssl_verify_client = "optional"')
+    settings_path.write_text(text)
+    with pytest.raises(render.RenderError, match="ssl_client_certificate"):
+        render.render(render.load_settings(settings_path), settings_path, lab, lab / "nginx")
+
+    ca = lab / "pki" / "card-client-ca.crt"
+    ca.write_bytes(pki.anchor_paths(lab)[0].read_bytes())
+    settings_path.write_text(text.replace("[timeouts]", 'ssl_client_certificate = "pki/card-client-ca.crt"\n[timeouts]'))
+    written = render.render(render.load_settings(settings_path), settings_path, lab, lab / "nginx")
+    esipa = written["esipa.conf"].read_text()
+    assert "ssl_verify_client optional;" in esipa
+    assert f'ssl_client_certificate "{ca.resolve().as_posix()}";' in esipa
 
 
 def test_load_settings_validates(tmp_path):

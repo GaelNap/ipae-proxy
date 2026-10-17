@@ -1,5 +1,13 @@
 # ipae_terminal_proxy
 
+> **nginx deployment (no modem).** The eUICC in a PC/SC reader, driven by the
+> MS4G mobile simulator, can talk to the local eIM through **nginx** terminating
+> TLS with the lab leaf instead of the Python modem + proxy bench below: see
+> [`nginx/README.md`](nginx/README.md) (recipes, loopback test, troubleshooting),
+> [`docs/NGINX_SETUP.md`](docs/NGINX_SETUP.md) (decisions, runbook, the setup that
+> worked) and [`docs/NGINX_PROXY_PLAN.md`](docs/NGINX_PROXY_PLAN.md) (the plan).
+> The Python bench stays the alternative when a PC-side terminal is wanted.
+
 Banc de test / proxy pour eSIM IoT (IPAe). Deux processus cooperent :
 
 - **modem** : simule un terminal (ME) face a une eUICC branchee sur un lecteur

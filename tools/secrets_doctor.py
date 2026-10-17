@@ -248,8 +248,13 @@ def check_eim(secrets: Path, rep: Report) -> None:
     for key, value in data.items():
         values = value if isinstance(value, list) else [value]
         for v in values:
-            if isinstance(v, str) and (key.endswith(("_cert", "_key", "_certs")) or "/" in v or "\\" in v):
-                if v.endswith((".crt", ".key", ".pem", ".db", ".json")) and not Path(v).exists():
+            if not isinstance(v, str):
+                continue
+            if key == "db_path":                              # the eIM creates the file itself
+                if not Path(v).parent.is_dir():
+                    missing.append(f"{key}: directory of {v}")
+            elif key.endswith(("_cert", "_key", "_certs")) or "/" in v or "\\" in v:
+                if v.endswith((".crt", ".key", ".pem", ".json")) and not Path(v).exists():
                     missing.append(f"{key}: {v}")
     rep.add("eim.lab.json paths", PASS if not missing else WARN,
             "all resolve" if not missing else "; ".join(missing))

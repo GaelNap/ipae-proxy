@@ -35,7 +35,8 @@ extra_load_modules = []              # absolute paths of dynamic modules to load
 ssl_session_cache = "shared:ESIPA:1m"   # mirrors the Python bench (OpenSSL defaults)
 ssl_session_tickets = "on"              # revisit if the real card is seen resuming (plan §7.7)
 ssl_handshake_timeout = "60s"           # BIP is slow
-ssl_verify_client = "off"               # Phase 5: "optional" + ssl_client_certificate for a card with a client cert
+ssl_verify_client = "off"               # Phase 5: "optional" records $ssl_client_verify in sessions.jsonl for a
+ssl_client_certificate = ""             #   card that presents a client certificate; needs the CA it chains to
 
 [timeouts]
 proxy_connect_timeout = "15s"
@@ -46,3 +47,5 @@ proxy_buffer_size = "8k"                # caps the TLS record size like the Pyth
 # [vps]
 # listen = "0.0.0.0:443"
 # laptop = "10.8.0.2:443"               # WireGuard address of the laptop; no TLS termination on the VPS
+# limit_conn = 4                        # Phase 5: concurrent sessions per source address
+# allow = ["203.0.113.0/24"]            # Phase 5: the mobile operator's ranges, then deny all
