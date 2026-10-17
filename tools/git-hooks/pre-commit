@@ -1,0 +1,56 @@
+#!/bin/sh
+# pre-commit: refuse to commit private key material (plan docs/NGINX_PROXY_PLAN.md §3.2).
+#
+# Install once per clone (also on the laptop):
+#     git config core.hooksPath tools/git-hooks
+# .gitattributes pins LF endings on these hooks so Git for Windows cannot break them.
+#
+# A STAGED file is refused when
+#   - its name says "key container": *.key, *.key.*, *.p12, *.pfx, *.der, *.p8, *.pk8,
+#     *.pkcs8, *.ppk, *.jks, *.keystore, *.age (encrypted backups), or
+#   - its content holds a PEM private-key armor or an age identity -- NUL bytes are
+#     stripped first, so a UTF-16 copy of a key is seen too.
+# Residual (documented): a DER/PKCS#12 blob under an innocent extension, and
+# `git commit --no-verify`; tools/git-hooks/pre-push re-checks what leaves the laptop.
+# Secrets live only under $IPAE_LAB_SECRETS, outside the repository. POSIX sh.
+
+# The armor is assembled from parts so this file never contains it verbatim:
+# otherwise the hook would reject itself on its first commit, and the plan's
+# §8 check (a git grep for the two armor words) would list this file.
+armor_begin="-----BEGIN"
+kw="PRIVATE"
+agekw="AGE-SECRET"
+pattern="${armor_begin} [A-Z0-9 ]*${kw} KEY-----|${agekw}-KEY-1"
+
+# scan_blob <display-name> <git object spec>: prints the name when it must be refused.
+scan_blob() {
+    name=$1
+    spec=$2
+    lower=$(printf '%s' "$name" | tr 'A-Z' 'a-z')
+    case "$lower" in
+        *.key|*.key.*|*.p12|*.pfx|*.der|*.p8|*.pk8|*.pkcs8|*.ppk|*.jks|*.keystore|*.age)
+            printf 'pre-commit: REFUSED %s (private key material by name)\n' "$name" >&2
+            printf '%s\n' "$name"
+            return
+            ;;
+    esac
+    # -a: never let grep classify the blob as binary; NULs removed for UTF-16.
+    if git show "$spec" 2>/dev/null | tr -d '\000' | grep -a -E -q -- "$pattern"; then
+        printf 'pre-commit: REFUSED %s (contains a PEM private key or an age identity)\n' "$name" >&2
+        printf '%s\n' "$name"
+    fi
+}
+
+# NUL-separated to survive spaces in paths; ":./path" so a name like "0:x" is not a stage prefix.
+refused=$(
+    git diff --cached --name-only --diff-filter=ACMRT -z | tr '\0' '\n' | while IFS= read -r path; do
+        [ -n "$path" ] || continue
+        scan_blob "$path" ":./$path"
+    done
+)
+
+if [ -n "$refused" ]; then
+    printf 'pre-commit: commit aborted. Keep keys under $IPAE_LAB_SECRETS, never in git.\n' >&2
+    exit 1
+fi
+exit 0

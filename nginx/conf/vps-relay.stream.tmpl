@@ -1,0 +1,19 @@
+# Rendered by nginx/render.py -- topology T1 (plan §1.4): the VPS passthrough.
+# No TLS termination here: the VPS never sees plain text. The laptop initiates the
+# WireGuard tunnel; nginx on the VPS just forwards TCP :443 into it.
+# Firewall on the VPS: 443/tcp and the WireGuard UDP port open, nothing else.
+
+stream {
+    # Phase 5 exposure limits: a few concurrent sessions per source address, and
+    # the mobile operator's ranges when they are known ([vps].allow in settings).
+    limit_conn_zone $$binary_remote_addr zone=esipa_conn:1m;
+
+    server {
+        listen ${VPS_LISTEN};
+        limit_conn esipa_conn ${VPS_LIMIT_CONN};
+${VPS_ACCESS}
+        proxy_connect_timeout 15s;
+        proxy_timeout 600s;
+        proxy_pass ${VPS_LAPTOP};
+    }
+}

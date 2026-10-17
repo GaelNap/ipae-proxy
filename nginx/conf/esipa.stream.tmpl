@@ -1,0 +1,17 @@
+# Rendered by nginx/render.py -- the ESipa TLS termination (plan §2.1). Do not edit.
+# One `server` per eIM FQDN (conf/esipa.server.tmpl); the first one is the default
+# server so a ClientHello without SNI still gets its leaf.
+
+stream {
+${JS_IMPORT}
+    # One JSON line per TCP session (written when the session ends); the converter
+    # of plan §2.4 turns `status` != 200 into mitm_client_handshake result=failure.
+    log_format esipa_session escape=json '{"timestamp":"$$time_iso8601","connection":$$connection,'
+        '"client":"$$remote_addr:$$remote_port","status":$$status,"ssl_server_name":"$$ssl_server_name",'
+        '"ssl_protocol":"$$ssl_protocol","ssl_cipher":"$$ssl_cipher","ssl_session_reused":"$$ssl_session_reused",'
+        '"ssl_client_verify":"$$ssl_client_verify",'
+        '"upstream":"$$upstream_addr","upstream_connect_time":"$$upstream_connect_time",'
+        '"bytes_received":$$bytes_received,"bytes_sent":$$bytes_sent,"session_time":"$$session_time"}';
+
+${SERVERS}
+}

@@ -1,0 +1,64 @@
+#!/bin/sh
+# pre-push: last check before anything leaves the laptop (plan §3.2, defence in depth).
+#
+# Installed together with pre-commit by `git config core.hooksPath tools/git-hooks`.
+# Every commit that is new to the remote is scanned -- each file it adds or changes,
+# at that commit -- with the same rules as pre-commit (name, PEM armor, age identity).
+# So a key that slipped in with `git commit --no-verify`, even if a later commit
+# removed it again, is still refused: it would be in the pushed history. When the
+# remote tip is unknown locally (force push without fetch), the whole history of
+# the pushed tip is scanned rather than skipped.
+# stdin: "<local ref> <local sha> <remote ref> <remote sha>" lines (git's contract).
+
+armor_begin="-----BEGIN"
+kw="PRIVATE"
+agekw="AGE-SECRET"
+pattern="${armor_begin} [A-Z0-9 ]*${kw} KEY-----|${agekw}-KEY-1"
+zero=0000000000000000000000000000000000000000
+
+scan_blob() {
+    name=$1
+    spec=$2
+    lower=$(printf '%s' "$name" | tr 'A-Z' 'a-z')
+    case "$lower" in
+        *.key|*.key.*|*.p12|*.pfx|*.der|*.p8|*.pk8|*.pkcs8|*.ppk|*.jks|*.keystore|*.age)
+            printf 'pre-push: REFUSED %s (private key material by name)\n' "$name" >&2
+            printf '%s\n' "$name"
+            return
+            ;;
+    esac
+    if git show "$spec" 2>/dev/null | tr -d '\000' | grep -a -E -q -- "$pattern"; then
+        printf 'pre-push: REFUSED %s (contains a PEM private key or an age identity)\n' "$name" >&2
+        printf '%s\n' "$name"
+    fi
+}
+
+refused=$(
+    while read -r local_ref local_sha remote_ref remote_sha; do
+        [ -n "$local_sha" ] || continue
+        [ "$local_sha" = "$zero" ] && continue             # a deletion pushes nothing
+        if [ "$remote_sha" = "$zero" ] || ! git cat-file -e "$remote_sha^{commit}" 2>/dev/null; then
+            range=$local_sha                                # new branch, or an unknown remote tip
+        else
+            range="$remote_sha..$local_sha"
+        fi
+        if ! commits=$(git rev-list "$range" 2>/dev/null); then
+            printf 'pre-push: cannot list the commits of %s; refusing\n' "$range" >&2
+            printf '%s\n' "(unresolvable range $range)"
+            continue
+        fi
+        for commit in $commits; do
+            git diff-tree --no-commit-id -r -m --root --name-only --diff-filter=ACMRT -z "$commit" \
+                | tr '\0' '\n' | while IFS= read -r path; do
+                    [ -n "$path" ] || continue
+                    scan_blob "$path@$commit" "$commit:./$path"
+                done
+        done
+    done
+)
+
+if [ -n "$refused" ]; then
+    printf 'pre-push: push aborted. Remove the key from history before pushing.\n' >&2
+    exit 1
+fi
+exit 0

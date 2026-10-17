@@ -40,6 +40,9 @@ http_response_cap_bytes = 65536        # most bytes read of the corporate proxy'
 
 # --- TLS termination -------------------------------------------------------
 tls_mode = "mitm"                      # "mitm" = double termination, the HTTP is logged in the clear; "relay" = raw bytes, TLS end to end
+                                       # "plain" = nginx bench (nginx/README.md): nginx terminated the card's TLS, the clear text arrives
+                                       #           here and one eIM connection is opened per connection -- see nginx/adapter.example.toml
+                                       #           (plain_upstream_tls, plain_proxy_protocol)
 peek_poll_s = 0.01                     # wait between two MSG_PEEK while classifying a connection (DNS or TLS)
 peek_timeout_s = 1.0                   # budget to gather the first bytes of a connection
 

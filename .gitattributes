@@ -1,0 +1,5 @@
+# The git hooks are POSIX sh run by Git Bash on the Windows laptop: a CRLF checkout
+# (core.autocrlf=true, the Git for Windows default) would break them with a syntax
+# error and refuse every commit. Pin LF regardless of the clone's settings.
+tools/git-hooks/*  text eol=lf
+*.sh               text eol=lf

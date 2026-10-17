@@ -1,0 +1,28 @@
+# Configuration of the Python capture adapter behind nginx (plan §2.5, P3).
+#
+#   copy nginx\adapter.example.toml nginx\adapter.toml      (git-ignored; edit the paths)
+#   python -m ipae_terminal_proxy.cli proxy --config nginx\adapter.toml
+#
+# nginx terminates the card's TLS and forwards the clear text to local_host:local_port;
+# the adapter opens ONE eIM connection per accepted connection, traces the clear
+# text into logs/proxy_<date>_<time>_<pid>/ (the bench's own format, readable by
+# ipae-xplorer) and, with plain_upstream_tls = true, speaks TLS to the eIM (option B).
+
+[proxy]
+tls_mode = "plain"
+local_host = "127.0.0.1"
+local_port = 8081                      # = [nginx].upstream in nginx/settings.toml
+default_eim_host = "127.0.0.1"         # the eIM's esipa_ip
+eim_port = 8000                        # the eIM's esipa_port
+plain_upstream_tls = true              # option B: the eIM keeps TLS (esipa_ssl_disable = false)
+mitm_verify_upstream = true
+mitm_upstream_ca_file = "C:/Users/<you>/.ipae-lab/eim/esipa_tls.crt"   # K4: the eIM's ESipa TLS cert (pinned)
+mitm_min_tls_version = "TLSv1_2"
+plain_proxy_protocol = false           # true together with [nginx].proxy_protocol = true
+tls_max_idle_s = 600                   # idle on the clear leg; > the card's longest wait
+recv_buffer_bytes = 8192
+corporate_proxy_url = ""               # direct connection to the local eIM
+
+[logging]
+level = "DEBUG"                        # DEBUG keeps the hex of the clear text (ipae-xplorer needs it)
+log_dir = "logs"
