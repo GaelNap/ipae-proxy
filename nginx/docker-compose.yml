@@ -1,0 +1,31 @@
+# P2 -- nginx in Docker Desktop (plan §1.5 / §2.6). Not exercised by this repository's tests.
+#
+#   export IPAE_LAB_SECRETS=/home/<you>/.ipae-lab      # Linux filesystem, not /mnt/c
+#   python3 nginx/render.py                             # settings.toml: platform = "docker",
+#                                                       #   upstream = "host.docker.internal:8081"
+#   docker compose -f nginx/docker-compose.yml up
+#
+# The rendered configuration uses absolute paths, so the secrets' nginx folder and
+# the log directory are mounted at the SAME paths inside the container. Only
+# ${IPAE_LAB_SECRETS}/nginx is visible to the container (read-only), nothing else
+# from the secrets directory (plan §3.2).
+
+services:
+  nginx:
+    image: nginx:1.27-alpine          # ships ngx_stream_js_module.so (not the -slim variant)
+    command: ["nginx", "-g", "daemon off;",
+              "-p", "${IPAE_LAB_SECRETS}/nginx",
+              "-c", "${IPAE_LAB_SECRETS}/nginx/nginx.conf"]
+    ports:
+      - "443:443"                     # or "127.0.0.1:443:443" when only the laptop must reach it
+    volumes:
+      - "${IPAE_LAB_SECRETS}/nginx:${IPAE_LAB_SECRETS}/nginx:ro"
+      - "${IPAE_LOG_DIR:-./logs}:${IPAE_LOG_DIR:-./logs}"
+      - "./njs:/home/user/ipae-proxy/nginx/njs:ro"     # adjust to the repository path render.py wrote
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    read_only: true
+    tmpfs:
+      - /var/cache/nginx
+      - /var/run
+    restart: unless-stopped

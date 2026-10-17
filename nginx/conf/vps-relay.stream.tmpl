@@ -1,0 +1,13 @@
+# Rendered by nginx/render.py -- topology T1 (plan §1.4): the VPS passthrough.
+# No TLS termination here: the VPS never sees plain text. The laptop initiates the
+# WireGuard tunnel; nginx on the VPS just forwards TCP :443 into it.
+# Firewall on the VPS: 443/tcp and the WireGuard UDP port open, nothing else.
+
+stream {
+    server {
+        listen ${VPS_LISTEN};
+        proxy_connect_timeout 15s;
+        proxy_timeout 600s;
+        proxy_pass ${VPS_LAPTOP};
+    }
+}

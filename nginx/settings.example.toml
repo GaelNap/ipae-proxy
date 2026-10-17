@@ -1,0 +1,48 @@
+# nginx/settings.toml -- copy this file to nginx/settings.toml (git-ignored) and edit it.
+#
+# nginx/render.py turns it, together with K2 from $IPAE_LAB_SECRETS/pki/, into
+#   $IPAE_LAB_SECRETS/nginx/nginx.conf, esipa.conf   (rendered: never edit by hand)
+#   $IPAE_LAB_SECRETS/nginx/certs/<fqdn>.crt|.key    (0600 copy of K2, the only files nginx opens there)
+# Nothing secret belongs in this file: names, addresses and paths only.
+# Plan: docs/NGINX_PROXY_PLAN.md §2.1 (server block), §2.2 (upstream), §2.6 (tree).
+
+[nginx]
+platform = "windows"                 # "windows" (P3 nginx.exe) | "linux" (P1 WSL2) | "docker" (P2)
+listen = "127.0.0.1:443"             # the address the FQDN resolves to (Acrylic / MS4G DNS) + port 443
+eim_fqdns = ["localhost.des.com"]    # one server block per FQDN; the first is the default server,
+                                     # so a ClientHello WITHOUT SNI still gets its leaf (plan §0.2)
+upstream = "127.0.0.1:8081"          # P3: the Python capture adapter (proxy.tls_mode = "plain")
+                                     # P1/P2 option A: the eIM itself, 127.0.0.1:8000
+upstream_tls = false                 # true: nginx itself speaks TLS to the upstream (option B WITHOUT the adapter)
+upstream_ca = ""                     # when upstream_tls: the eIM's ESipa TLS certificate (K4) or its CA
+upstream_sni = ""                    # when upstream_tls: proxy_ssl_name (defaults to the first FQDN)
+capture = "adapter"                  # "adapter" (P3: the Python adapter upstream traces the clear text)
+                                     # "njs"     (P1/P2: js_filter inside nginx, Phase 3)
+                                     # "none"
+proxy_protocol = false               # true: nginx sends a PROXY v1 header to the adapter so its logs
+                                     # carry the card's address; set plain_proxy_protocol = true in the
+                                     # adapter config too (nginx/adapter.example.toml)
+log_dir = "logs"                     # bench log root; a relative path resolves from the repository root
+worker_processes = 1
+worker_connections = 64
+user = ""                            # linux/docker only: the worker user when nginx is started as root
+                                     # (default `nobody` cannot write the njs trace into a private log_dir;
+                                     # set it to the account that owns log_dir, e.g. your WSL2 user)
+extra_load_modules = []              # absolute paths of dynamic modules to load (render.py --check
+                                     # auto-detects a dynamic stream module from `nginx -V`)
+
+[tls]
+ssl_session_cache = "shared:ESIPA:1m"   # mirrors the Python bench (OpenSSL defaults)
+ssl_session_tickets = "on"              # revisit if the real card is seen resuming (plan §7.7)
+ssl_handshake_timeout = "60s"           # BIP is slow
+ssl_verify_client = "off"               # Phase 5: "optional" + ssl_client_certificate for a card with a client cert
+
+[timeouts]
+proxy_connect_timeout = "15s"
+proxy_timeout = "600s"                  # idle; > the card's longest wait and > the eIM keep-alive
+proxy_buffer_size = "8k"                # caps the TLS record size like the Python bench did
+
+# Topology T1 only (plan §1.4): renders conf/vps-relay.stream.tmpl -> vps-relay.conf for the VPS.
+# [vps]
+# listen = "0.0.0.0:443"
+# laptop = "10.8.0.2:443"               # WireGuard address of the laptop; no TLS termination on the VPS

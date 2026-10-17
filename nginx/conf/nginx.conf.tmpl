@@ -1,0 +1,14 @@
+# Rendered by nginx/render.py from ${SETTINGS} -- do not edit; re-run render.py.
+# Plan: docs/NGINX_PROXY_PLAN.md §2.1 / §2.6. Platform: ${PLATFORM}.
+# Run as:  nginx -p "${PREFIX}" -c "${PREFIX}/nginx.conf"      (then: nginx -s reload | quit)
+
+${USER_DIRECTIVE}
+worker_processes ${WORKER_PROCESSES};
+error_log "${LOG_DIR}/nginx/error.log" info;
+pid "${PID_FILE}";
+${LOAD_MODULE}
+events {
+    worker_connections ${WORKER_CONNECTIONS};
+}
+
+include "${ESIPA_CONF}";
