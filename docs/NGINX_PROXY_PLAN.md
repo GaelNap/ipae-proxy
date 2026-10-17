@@ -1,7 +1,7 @@
 # Plan: nginx TLS proxy between the eUICC (IPAe) and the local eIM — no modem
 
 Branch `claude/nginx-proxy-plan`, created from `claude/serene-maxwell-hlz4by`.
-Revision 2 (2026-10-15). To be executed later with Claude Opus 5.5; §9 says how.
+Revision 3 (2026-10-17). To be executed later with Claude Opus 5.5; §9 says how.
 
 ---
 
@@ -10,20 +10,28 @@ Revision 2 (2026-10-15). To be executed later with Claude Opus 5.5; §9 says how
 ### 0.1 The new workflow
 
 ```
- mobile ──triggers──▶ eUICC (test card, PC/SC reader on the laptop)
-                        │ DNS (UDP, to 8.8.8.8) then TCP :443, TLS 1.2 ECDHE-ECDSA-AES128-GCM-SHA256
-                        ▼
-                 nginx on the laptop  — stream TLS termination, lab leaf K2 ──▶ clear text captured here
-                        │ one upstream TCP connection per card connection (1:1)
-                        ▼
-                 local eIM  (ESipa HTTP on 127.0.0.1:8000, plain HTTP on loopback)
+ mobile (simulator) ──triggers──▶ eUICC with IPAe (test card, USB PC/SC reader, Windows laptop)
+                                    │ BIP channels opened by the BIP handler on the laptop:
+                                    │   UDP → "8.8.8.8":53  DNS A query for <eim-fqdn>   ──▶ local DNS (Acrylic) answers 127.0.0.1
+                                    │   TCP → 127.0.0.1:443 TLS 1.2 ECDHE-ECDSA-AES128-GCM-SHA256
+                                    ▼
+                           nginx on the laptop — stream TLS termination, lab leaf K2 ──▶ clear text captured here
+                                    │ one upstream TCP connection per card connection (1:1)
+                                    ▼
+                           local eIM (ESipa HTTP on 127.0.0.1:8000, plain HTTP on loopback)
 ```
 
-Three actors — eUICC, nginx, eIM — and every key and certificate on all three
-sides is generated and owned by the author. Nothing from the official Thales
-PKI is involved any more; the Python *modem* process, the synthetic DNS, the
-raw relay and the corporate HTTP CONNECT path of the existing bench are out of
-scope (they stay in the tree as the alternative bench, untouched).
+Everything is on one Windows laptop; nothing is public and no VPS is
+involved (topology T0, §1.4). Three actors — eUICC, nginx, eIM — and every
+key and certificate on all three sides is generated and owned by the author.
+Nothing from the official Thales PKI is involved any more; the Python *modem*
+process as a terminal simulator, the synthetic DNS inside the proxy, the raw
+relay and the corporate HTTP CONNECT path of the existing bench are out of
+scope (they stay in the tree as the alternative bench). "BIP handler" below
+means the terminal software that drives the reader and opens the card's BIP
+channels as real sockets on the laptop — the mobile simulator used to
+trigger the eUICC, or this repository's Python modem reduced to that role
+(§1.4 says which change applies to which).
 
 Where the clear text comes from: nginx holds the private key of the TLS
 server certificate the card trusts (K2, §3) and terminates the handshake, so
@@ -47,7 +55,8 @@ already does it in Python, this plan moves the TLS endpoint to nginx.
 | Certificate profile the card accepts: ECDSA P-256 / SHA-256, DN `L, C, O, OU, CN=<fqdn>`, extensions in the order SKI, AKI, **EKU (critical: clientAuth, serverAuth), KU (critical: digitalSignature)**, one `DNS:` SAN, no `basicConstraints`, 2-year validity back-dated 400 days (the eUICC has no clock) | `ipae_terminal_proxy/proxy/tls_certs.py` `issue_leaf`, `README.md` §"Profil reproduit" | Generate K2 with that very code, never with a hand-written openssl recipe |
 | Only the **depth-1 mounting** works: the leaf signed *directly* by the anchor loaded in the card; a 3-level chain is refused with `bad_certificate(42)` | `README.md` §"Certificats du banc" | `ssl_certificate` = the leaf alone, no chain file |
 | Negotiation: TLS 1.2 only, cipher `ECDHE-ECDSA-AES128-GCM-SHA256` (0xC02B), P-256 | `config.example.toml` (`mitm_max_tls_version`, `mitm_ciphers`) | Pin the same in nginx |
-| The card does its own DNS: OPEN CHANNEL **UDP 8.8.8.8:53**, A query for the eIM FQDN, then OPEN CHANNEL **TCP <answer>:443** | `ipae-xplorer/samples/README.md` (trip 1), modem BIP logs | The FQDN must resolve **publicly** to an address that reaches the laptop; port 443 on that address |
+| The card does its own DNS: OPEN CHANNEL **UDP 8.8.8.8:53**, A query for the eIM FQDN, then OPEN CHANNEL **TCP <answer>:443** — the DNS server address is the card's own choice, not the terminal's | `ipae-xplorer/samples/README.md` (trip 1), modem BIP logs | Whoever owns the sockets of the BIP channels decides where "8.8.8.8" goes: T0 (§1.4) answers that query on the laptop and nginx listens on the answered address, port 443 |
+| The Python modem's BIP handler ignores the card's destination: every channel, DNS included, is a TCP connection to `proxy.local_host:local_port`, and the proxy classifies DNS vs TLS by peeking | `modem/bip.py` `handle_open_channel`, `proxy/server.py` `is_probably_dns` | That is why 8.8.8.8 never mattered on the old bench; with real sockets it does. `proxy/dns.py` (`parse_dns_question`, `build_dns_response`) is reusable for a real UDP resolver |
 | The card sometimes sends a ClientHello **without SNI** | `tls_mitm._resolve_target` / `sni_fallback` event; samples trip 2 | nginx must present the leaf on the default server, not only under `server_name` |
 | The card keeps the TLS connection open after a response (HTTP keep-alive, several requests per TLS session) | samples README (4.6–9.2 s) | 1:1 connection mapping and long idle timeouts |
 | TLS records written by the Python proxy were ≤ 8 KB (`recv_buffer_bytes = 8192`) | `tls_mitm._pump`, `config.example.toml` | Mirror it (`proxy_buffer_size 8k`) before trying larger records |
@@ -62,7 +71,7 @@ already does it in Python, this plan moves the TLS endpoint to nginx.
 | **The session key is the TCP peer**: `pid = remote_addr:remote_port`; work items are picked up, bound and finished by `pid`; the IPAd "is expected to keep the connection open for the duration of a procedure" | `esipa_server.cpp` `request_pid`, `esipa_handler.cpp` `must_pickup/work_bind/work_finish` | **nginx must map one card connection to exactly one upstream connection** → `stream` module, not `http` (whose upstream connections are per request / pooled) |
 | httplib closes an idle keep-alive connection after **5 s** (`CPPHTTPLIB_KEEPALIVE_TIMEOUT_SECOND 5`) | `third_party/httplib.h` | If the card pauses > 5 s between two requests of one procedure, the eIM — not nginx — drops the session; raise it at build time (`-DCPPHTTPLIB_KEEPALIVE_TIMEOUT_SECOND=600`), no code change |
 | Accepted requests: `POST /gsma/rsp2/asn1`, `Content-Type: application/x-gsma-rsp-asn1`, header `X-Admin-Protocol: gsma/rsp/v2.1.0` (else 415 / 400); `POST /gsma/rsp2/esipa/<fn>` answers **501** (JSON binding not implemented) | `esipa_server.cpp` `handle_asn1_request`, `setup_routes` | **Compatibility gate** (§1.3): the IPAe modelled in this repo posts `/gsma/rsp2/esipa/getEimPackage` with `application/x-asn1` |
-| The eIM generates its own `EimConfigurationData` with `eimFqdn = esipa_ip:esipa_port` and **no** `trustedPublicKeyDataTls` / `eimSupportedProtocol` (meant for an IPAd) | `src/eim_cfg.cpp` | The card's eIM configuration for an IPAe must be built by the author (FQDN = public name, anchor = K1, `eimRetrieveHttps`); the REST `addEim`/`updateEim` eCO accepts `eimFqdn` and `tlsCertificate` (`doc/rest_api.md`) |
+| The eIM generates its own `EimConfigurationData` with `eimFqdn = esipa_ip:esipa_port` and **no** `trustedPublicKeyDataTls` / `eimSupportedProtocol` (meant for an IPAd) | `src/eim_cfg.cpp` | The card's eIM configuration for an IPAe must be built by the author (FQDN = the name the local DNS answers, anchor = K1, `eimRetrieveHttps`); the REST `addEim`/`updateEim` eCO accepts `eimFqdn` and `tlsCertificate` (`doc/rest_api.md`) |
 | `EimConfigurationData.trustedPublicKeyDataTls` is a CHOICE: `trustedEimPkTls` (raw SubjectPublicKeyInfo) or `trustedCertificateTls` ("the certificate of eIM used for TLS, or the certificate of the CA") | `asn1/sgp.32-1.2-Final_IPAe_configuration.asn` l.133 | Three possible anchors in the card (§3.1); read it back before generating anything |
 
 If the target eIM is another implementation (e.g. the author's `addiniteim`),
@@ -85,8 +94,14 @@ and `logs/modem_*/modem.jsonl` on the author's laptop (git-ignored). Write
 prints:
 
 - DNS: server address used by the card (`OPEN CHANNEL` UDP destination in the
-  modem log), queried names and types (`dns_query`);
-- TCP: destination port of the TLS channel (`OPEN CHANNEL` TCP destination);
+  modem log — the `Other address` TLV `3E`), queried names and types
+  (`dns_query`), and whether the card instead asks the terminal for DNS
+  server addresses (empty destination address / DNS-server-address request of
+  TS 102 223, answered in the TERMINAL RESPONSE) — this decides which variant
+  of Option 1 in §1.4 applies;
+- TCP: destination port of the TLS channel (`OPEN CHANNEL` TCP destination,
+  `Transport level` TLV `3C`), and whether the card connects to the DNS
+  answer or to a fixed address;
 - TLS: SNI present or `sni_fallback`, `tls_version`, `cipher`, whether the
   card resumes sessions (same ClientHello session id / tickets — from the
   `client_hello` events and the hex of the ClientHello in the modem log);
@@ -144,54 +159,126 @@ one of:
   eIM, which rewrites request line / headers and also traces; this is the
   path when the eIM cannot be touched or when njs is unavailable.
 
-### 1.4 Topology — how the card's TCP SYN reaches nginx
+### 1.4 Topology T0 — USB reader + IPAe on the Windows laptop
 
-The card resolves the FQDN with a public resolver (8.8.8.8) over the
-mobile's data bearer, so neither a `hosts` file nor a LAN DNS override can
-help. Choose and record:
+The card sits in a USB PC/SC reader; the BIP handler on the laptop turns
+its channels into real sockets. So the DNS query the card addresses to
+8.8.8.8 and the TLS connection to the answered address both originate on the
+laptop and must terminate on it: a **local DNS server** (Acrylic DNS Proxy,
+the author's choice; `tools/lab_dns.py` as the dependency-free alternative)
+answers `<eim-fqdn>` with the nginx address, and nginx listens on that
+address, port 443. Nothing public, no VPS. It only works while the card is
+in the reader.
 
-- **T1 — VPS relay (recommended)**: a small VPS with a public IP; DNS `A`
-  record `<eim-fqdn> → VPS`; on the VPS an nginx `stream` block
-  `listen 443; proxy_pass <laptop-wg-ip>:443;` (no TLS termination there —
-  the VPS never sees plain text); WireGuard tunnel initiated **from** the
-  laptop (works behind CGNAT, hotel Wi-Fi, moving laptop). Firewall on the
-  VPS: 443 open, WireGuard UDP open, nothing else.
-- **T2 — home router**: port-forward 443 → laptop, DDNS name as the FQDN.
-  Only if the ISP gives a public IPv4 and the laptop stays home.
-- **T3 — private mobile network** (own core, e.g. a sysmocom/Open5GS lab):
-  the core's DNS answers the FQDN with the laptop address; nothing public.
+Two ways for the card's DNS query to reach that local server. The author has
+not chosen yet: **both are developed and both are tested**, each on its own,
+and the one that works with the real card is recorded in `NGINX_SETUP.md`.
 
-Also record: the laptop OS stack (§1.5), the listen address nginx binds, and
-whether the eIM must bind `127.0.0.1` only (yes, in all topologies).
+- **Option 1 — the BIP handler reports / uses `127.0.0.1` as DNS server.**
+  Two variants, decided by §1.1:
+  - *1a, handler = this repository's Python modem*: `modem/bip.py` gains
+    real destination semantics behind new `[bip]` settings — parse the
+    `Transport level` (`3C`: UDP/TCP + port) and `Other address` (`3E`)
+    TLVs of OPEN CHANNEL; a **UDP channel to port 53** becomes a UDP socket
+    to `bip.dns_server` (default `127.0.0.1:53`) instead of a TCP connection
+    to the proxy; a **TCP channel** connects to `bip.tcp_redirect`
+    (default `127.0.0.1:443`, i.e. nginx) or, with `bip.connect_real_destination
+    = true`, to the address the card asked for (what the DNS answer gave).
+    If the card asks the terminal for DNS server addresses (TS 102 223
+    OPEN CHANNEL, empty destination), the handler answers `bip.dns_server`
+    in the TERMINAL RESPONSE instead of overriding the destination. The
+    old behaviour stays the default so the Python bench is unchanged
+    (`bip.legacy_redirect_all = true`). Tests in `tests/test_bip.py` with a
+    fake transport: UDP datagram observed on a local UDP socket, TCP channel
+    reaching a local listener.
+  - *1b, handler = third-party terminal software*: set its DNS server
+    setting to `127.0.0.1`; if it has none, Option 1 is unavailable for that
+    handler and Option 2 is the one. Nothing to develop, document the
+    setting.
+  - Local DNS bound to `127.0.0.1:53`. Acrylic: `LocalIPv4BindingAddress=127.0.0.1`,
+    `AcrylicHosts.txt` line `127.0.0.1 <eim-fqdn>`, other names forwarded
+    upstream.
+- **Option 2 — the laptop owns 8.8.8.8.** A Microsoft KM-TEST Loopback
+  Adapter with IP `8.8.8.8/32` (no gateway, DNS registration off): packets
+  to 8.8.8.8 never leave the machine, so the handler's unchanged UDP
+  datagram to 8.8.8.8:53 lands on the local DNS, which must bind
+  `8.8.8.8:53` (Acrylic `LocalIPv4BindingAddress=8.8.8.8`, or `0.0.0.0`
+  for both options at once). Developed as `tools/win/loopback-8888.ps1`
+  (`-Install` / `-Remove`: adapter via `devcon`/`pnputil` with `netloop.inf`,
+  `New-NetIPAddress`, firewall rule UDP 53 on that interface, verification)
+  — the only OS-level change of the plan, reversible. Caveat written in the
+  script's help: while the adapter exists, *any* program on the laptop that
+  uses 8.8.8.8 as resolver (Windows itself, often) reaches Acrylic instead;
+  Acrylic must therefore forward everything else to a real upstream, and the
+  adapter is removed when the bench is not in use.
+
+Common pieces:
+
+- `tools/acrylic_config.py`: renders `AcrylicConfiguration.ini` fragments and
+  the `AcrylicHosts.txt` lines from `nginx/settings.toml` (FQDN(s), nginx
+  address, binding address per option); prints the two commands to restart
+  the Acrylic service. Acrylic is installed by the author (`choco install
+  acrylic` or the installer).
+- `tools/lab_dns.py`: a UDP DNS responder built on `proxy/dns.py`
+  (`parse_dns_question`, `build_dns_response`) that binds `127.0.0.1:53`
+  and/or `8.8.8.8:53`, answers the configured FQDN(s) with the nginx
+  address, and either NXDOMAINs or forwards the rest. Used by the tests and
+  as a fallback when Acrylic is not wanted; needs an elevated prompt on
+  Windows for port 53.
+- nginx listens on `127.0.0.1:443` (the address the DNS answers; add
+  `8.8.8.8:443` only if the author prefers the DNS to answer 8.8.8.8).
+  Port 443 must be free on the laptop (`netstat -ano | findstr :443`).
+- Verification without the card (Phase 2): `nslookup <eim-fqdn> 127.0.0.1`
+  (Option 1) and `nslookup <eim-fqdn> 8.8.8.8` (Option 2) return the nginx
+  address; `tools/fake_ipae.py --resolve-like-card <dns-server>` performs
+  the same UDP A query as the card and connects to the answer on 443.
+
+Record in `NGINX_SETUP.md`: the handler in use (1a / 1b), the option that
+worked, the DNS binding, the nginx listen address, and that the eIM binds
+`127.0.0.1` only.
+
+If the card ever moves to a real handset on a public mobile network, this
+section no longer applies: the FQDN must then resolve publicly (VPS relay
+with an nginx `stream` passthrough and a WireGuard tunnel from the laptop,
+or a router port-forward) — out of scope here, kept as a one-line pointer.
 
 ### 1.5 Platform for nginx (and the eIM)
 
-The bench today runs on Windows (pyscard, `.bat` helpers). Options:
+The reader, the BIP handler and the local DNS are on Windows; nginx and the
+eIM can be on Windows or in a Linux environment on the same laptop, as long
+as a Windows program connecting to `127.0.0.1:443` reaches nginx. Options:
 
 - **P1 (recommended) WSL2 Ubuntu**: nginx from nginx.org's official apt
   repository (`nginx` + `nginx-module-njs`; the distribution's own nginx
   package may not ship njs), the eIM built in WSL2 (cmake/OpenSSL/SQLite as
-  its README says), WireGuard in WSL2, the converter and the ipae-xplorer
-  bridge in WSL2 too (file watching across `\\wsl$`/`/mnt/c` is unreliable).
-  Windows reaches WSL2 services on `localhost` (default forwarding); inbound
-  from the LAN needs `.wslconfig` `networkingMode=mirrored` or `netsh
-  portproxy` — irrelevant with T1, where the tunnel is outbound.
+  its README says), the converter and the ipae-xplorer bridge in WSL2 too
+  (file watching across `\\wsl$`/`/mnt/c` is unreliable). Windows programs
+  reach WSL2 listeners on `127.0.0.1` through WSL2's localhost forwarding —
+  verify it once with `Test-NetConnection 127.0.0.1 -Port 443` from
+  PowerShell; if the laptop uses `.wslconfig` `networkingMode=mirrored`, the
+  same holds. A DNS answer of 8.8.8.8 (loopback adapter address) would
+  **not** be forwarded to WSL2 — one more reason to answer 127.0.0.1.
 - **P2 Docker Desktop**: image `nginx:alpine` (ships `ngx_stream_js_module.so`;
-  **not** `alpine-slim`), ports published on Windows; the eIM in WSL2 or in a
-  second container (`upstream = host.docker.internal:8000` in that case).
+  **not** `alpine-slim`), `ports: "127.0.0.1:443:443"`; the eIM in WSL2 (then
+  `upstream = host.docker.internal:8000` and the eIM must listen on an
+  address Docker can reach, which 127.0.0.1-in-WSL2 is not — prefer the eIM
+  in a second container built from the onomondo repository).
 - **P3 Windows `nginx.exe`**: stream + stream_ssl are in the Windows build,
   **njs is not** → TLS termination works, capture must use the Python
-  adapter (§2.5). Also single working worker; fine for a bench.
+  adapter (§2.5). Single working worker; fine for a bench. Simplest
+  reachability (same OS as the handler), weakest capture.
 
 Decision recorded in `docs/NGINX_SETUP.md`; the templates of §2 are written
 for P1 and P2 and degrade to P3 with the adapter.
 
 ### 1.6 Exit criteria of Phase 0
 
-`docs/NGINX_SETUP.md` contains: card contract table, card eIM configuration
-dump (FQDN, anchor type + fingerprint), eIM contract table with the gate
-decision (E1/E2), topology (T1/T2/T3) with addresses, platform (P1/P2/P3),
-and the anchor-mounting letter of §3.1. No code beyond the two tools.
+`docs/NGINX_SETUP.md` contains: card contract table (including what OPEN
+CHANNEL carries as DNS/TCP destinations), card eIM configuration dump (FQDN,
+anchor type + fingerprint), eIM contract table with the gate decision
+(E1/E2), the BIP handler in use (1a/1b) and the local DNS choice (Acrylic /
+lab_dns), platform (P1/P2/P3), and the anchor-mounting letter of §3.1. No
+code beyond the two tools.
 
 ---
 
@@ -326,17 +413,20 @@ nginx/
   render.py                    settings + $IPAE_LAB_SECRETS → ${SECRETS}/nginx/esipa.conf (stdlib: tomllib, string.Template)
   conf/nginx.conf.tmpl         top level (worker, error_log info, load_module, include)
   conf/esipa.stream.tmpl       the server block of §2.1
-  conf/vps-relay.stream.tmpl   T1: the VPS passthrough block (no TLS)
   njs/esipa_trace.js           §2.3
-  docker-compose.yml           P2: nginx:alpine, read-only secret mounts, ./logs bind, host or published ports
+  docker-compose.yml           P2: nginx:alpine, read-only secret mounts, ./logs bind, 127.0.0.1:443 published
 tools/
   card_contract.py             §1.1
   read_eim_config.py           §1.2 (pyscard)
   pki.py                       §3.3: import-ca / issue-leaf / export-der / fingerprint / check
   secrets_doctor.py            §3.4
   nginx_trace_to_proxy.py      §2.4
-  fake_ipae.py                 §5: TLS 1.2 / C02B client that replays the recorded ESipa exchange
+  lab_dns.py                   §1.4: UDP DNS responder on proxy/dns.py (127.0.0.1:53 and/or 8.8.8.8:53)
+  acrylic_config.py            §1.4: Acrylic configuration + hosts lines from settings.toml
+  win/loopback-8888.ps1        §1.4 Option 2: loopback adapter owning 8.8.8.8 (-Install / -Remove / -Check)
+  fake_ipae.py                 §5: TLS 1.2 / C02B client that resolves like the card (UDP A query) and replays the recorded ESipa exchange
   fake_eim.py                  §5: minimal HTTP server with the eIM contract (path, headers, 5 s keep-alive)
+ipae_terminal_proxy/modem/bip.py   §1.4 Option 1a only: real UDP/TCP destinations behind [bip] settings, legacy default
 secrets/                       mount-point convention only: README.md + *.example are the only tracked files
 docs/
   NGINX_PROXY_PLAN.md          this file
@@ -346,12 +436,16 @@ tests/
   test_render.py               no key bytes in rendered output; refuses paths inside the repo
   test_converter.py            trace.jsonl fixture → identical event sequence to samples/proxy.jsonl
   test_nginx_loopback.py       skipped without an nginx binary: fake_ipae → nginx → fake_eim, JSONL assertions
+  test_lab_dns.py              §1.4: A query for the FQDN → nginx address; other names NXDOMAIN/forwarded
+  test_bip_destinations.py     §1.4 Option 1a: UDP :53 channel reaches a local UDP socket, TCP channel reaches a local listener, legacy mode unchanged
   test_plain_relay.py          §2.5
 ```
 
-Only `ipae_terminal_proxy/` is touched for §2.5 (new file + one `tls_mode`
-value); `modem/`, `dns.py`, `tls_relay.py`, `tls_mitm.py`, `ipae-xplorer/`
-are not modified.
+Changes inside `ipae_terminal_proxy/` are limited to: the new `plain_relay.py`
++ one `tls_mode` value (§2.5), and `modem/bip.py` + `config.py` for the
+`[bip]` destination settings of Option 1a (§1.4), default = legacy behaviour.
+`dns.py`, `tls_relay.py`, `tls_mitm.py`, `terminal.py`, `ipae-xplorer/` are
+not modified.
 
 ---
 
@@ -496,19 +590,30 @@ is §1; the phases below assume its decisions.
    verifies the server certificate **against the anchor only, depth 0**
    (mounting A: `cafile = anchor.crt` and a check that the presented chain
    has exactly one certificate; B: pinned certificate; C: pinned SPKI),
-   with optional no-SNI mode, and replays `ipae-xplorer/samples` exchanges
-   (`getEimPackage` → `handleNotification` on one connection, with a
-   configurable pause between them).
-3. `tests/test_nginx_loopback.py` (skip if no `nginx` in PATH): render into
-   `tmp_path`, start nginx with `-c`/`-p`, run fake_eim and fake_ipae, assert:
-   handshake TLS 1.2 C02B; two requests on one TLS session reach the fake
-   eIM on **one** upstream connection (same peer id); a no-SNI ClientHello
-   gets the same leaf; a 3-level chain file makes fake_ipae refuse exactly
-   like the card (`bad_certificate`); `sessions.jsonl` has one line with
-   `status 200`.
-4. Done when: the test passes on P1 (and P2 if used); `openssl s_client
+   with optional no-SNI mode, resolving the FQDN **like the card does**
+   (one UDP A query to `--dns-server`, connect to the answer on 443) or
+   with `--connect` to skip DNS, and replays `ipae-xplorer/samples`
+   exchanges (`getEimPackage` → `handleNotification` on one connection, with
+   a configurable pause between them).
+3. The two DNS developments of §1.4: `tools/lab_dns.py` + `tests/test_lab_dns.py`;
+   `tools/acrylic_config.py`; `tools/win/loopback-8888.ps1`; and, if the
+   handler is the Python modem (1a), the `[bip]` destination settings in
+   `modem/bip.py` + `tests/test_bip_destinations.py`. The PowerShell script
+   cannot run in the test suite: it ships with a `-Check` mode the author
+   runs (adapter present, 8.8.8.8 assigned, `nslookup <fqdn> 8.8.8.8` OK).
+4. `tests/test_nginx_loopback.py` (skip if no `nginx` in PATH): render into
+   `tmp_path`, start nginx with `-c`/`-p`, run fake_eim, lab_dns on an
+   ephemeral port and fake_ipae, assert: the A query is answered with the
+   nginx address; handshake TLS 1.2 C02B; two requests on one TLS session
+   reach the fake eIM on **one** upstream connection (same peer id); a
+   no-SNI ClientHello gets the same leaf; a 3-level chain file makes
+   fake_ipae refuse exactly like the card (`bad_certificate`);
+   `sessions.jsonl` has one line with `status 200`.
+5. Done when: the test passes on P1 (and P2 if used); `openssl s_client
    -connect 127.0.0.1:443 -tls1_2 -cipher ECDHE-ECDSA-AES128-GCM-SHA256
-   [-servername <fqdn>]` shows depth 0 = K2, cipher C02B.
+   [-servername <fqdn>]` shows depth 0 = K2, cipher C02B; on Windows,
+   `nslookup <fqdn> 127.0.0.1` (Option 1) and `nslookup <fqdn> 8.8.8.8`
+   (Option 2, adapter installed) both return the nginx address.
 
 ### Phase 3 — Capture compatible with ipae-xplorer
 
@@ -531,14 +636,26 @@ is §1; the phases below assume its decisions.
 
 ### Phase 4 — Real setup and first card trial
 
-1. Topology: VPS relay block (T1) or router rule (T2) or core DNS (T3);
-   WireGuard; DNS record; verify from outside with `openssl s_client` against
-   the public FQDN:443 (depth 0 = K2).
+1. Topology T0, both options prepared, tested **one at a time** with the
+   card, Option 1 first (no OS change):
+   - Option 1: local DNS bound to `127.0.0.1:53` (Acrylic config from
+     `acrylic_config.py --option 1`, or `lab_dns.py --bind 127.0.0.1`); the
+     BIP handler's DNS server set to `127.0.0.1` (1b) or `bip.dns_server`
+     in `config.toml` with `bip.legacy_redirect_all = false` (1a).
+   - Option 2: `loopback-8888.ps1 -Install` (elevated), local DNS bound to
+     `8.8.8.8:53` (`--option 2`), handler untouched.
+   - Before the card, in both cases: `nslookup`, then `fake_ipae.py
+     --resolve-like-card <127.0.0.1|8.8.8.8>` end to end against the real
+     nginx and the real eIM (`GET /` of the eIM answers `eIM working!` in
+     clear through nginx when the eIM is plain HTTP).
+   - The option that works with the real card is recorded; the other stays
+     documented and usable. `loopback-8888.ps1 -Remove` when Option 2 is not
+     in use.
 2. eIM: build with the raised keep-alive timeout if §1.1 measured gaps > 5 s;
    `eim.lab.json` rendered from settings (option A: `esipa_ssl_disable
    true`, `esipa_ip 127.0.0.1`), K3/K4/K5 paths; gate fix E1 applied if
    decided. Card-side checklist in `nginx/README.md`: anchor loaded,
-   `eimFqdn` = public FQDN, `eimPublicKeyData` = K3's SPKI,
+   `eimFqdn` = the FQDN the local DNS answers, `eimPublicKeyData` = K3's SPKI,
    `eimSupportedProtocol` has `eimRetrieveHttps`, `counterValue` consistent
    with the eIM's `counter_value`.
 3. `secrets_doctor.py` PASS, `nginx -t`, start nginx, converter `--follow`,
@@ -555,10 +672,10 @@ is §1; the phases below assume its decisions.
 
 ### Phase 5 — Hardening (optional, only after Phase 4)
 
-- Exposure: on the VPS, `limit_conn` per address, `allow`/`deny` if the
-  mobile operator's ranges are known; on the laptop nginx listens on the
-  WireGuard address only. The eIM REST API (`127.0.0.1:8080`) is never
-  exposed.
+- Exposure: nginx listens on `127.0.0.1:443` only (never on the LAN
+  address); Windows firewall rule for UDP 53 limited to the loopback
+  adapter (Option 2); `loopback-8888.ps1 -Remove` outside bench sessions.
+  The eIM REST API (`127.0.0.1:8080`) is never exposed.
 - `ssl_verify_client optional` + `ssl_client_certificate` wired but off, for
   a future card that presents a client certificate; `$ssl_client_verify` in
   the session log.
@@ -578,8 +695,9 @@ is §1; the phases below assume its decisions.
 
 | Level | What | Needs |
 |---|---|---|
-| unit | PKI profile, render safety, converter event equivalence, plain relay | Python only |
-| integration | fake_ipae ↔ nginx ↔ fake_eim on loopback, with and without SNI, with capture | nginx binary (skipped otherwise) |
+| unit | PKI profile, render safety, converter event equivalence, plain relay, lab_dns answers, BIP destinations (1a) | Python only |
+| integration | fake_ipae (DNS like the card) ↔ lab_dns + nginx ↔ fake_eim on loopback, with and without SNI, with capture | nginx binary (skipped otherwise) |
+| Windows manual | `loopback-8888.ps1 -Check`, `nslookup` for both options, `Test-NetConnection 127.0.0.1 -Port 443` | author's laptop |
 | contract | fake_eim asserts the card's path/headers against the eIM contract of §1.3 | Phase 0 table |
 | field | the card, the mobile, the real eIM; `secrets_doctor` gate | author present |
 
@@ -592,7 +710,11 @@ the same table as recorded in `NGINX_SETUP.md`.
 
 | Risk | Answer |
 |---|---|
-| The card never reaches the laptop (DNS to 8.8.8.8, CGNAT, moving laptop) | T1 VPS relay + outbound WireGuard; verified with `openssl s_client` from outside before the card is involved |
+| The card's DNS query to 8.8.8.8 leaves the laptop or goes unanswered | T0 with two independent routes (handler DNS override, loopback adapter owning 8.8.8.8), each verified with `nslookup` and `fake_ipae --resolve-like-card` before the card is involved |
+| Option 2 side effects (Windows or other programs using 8.8.8.8 as resolver) | Acrylic forwards everything else upstream; the adapter is installed only for bench sessions, `-Remove` afterwards |
+| The BIP handler has no DNS setting (1b) | Option 2 is the fallback by construction; both are developed |
+| WSL2 localhost forwarding does not deliver 127.0.0.1:443 to nginx | checked once with `Test-NetConnection`; fallback P3 (`nginx.exe`) or P2 with `127.0.0.1:443:443` |
+| Port 443 or 53 already taken on the laptop | `netstat -ano` check in `secrets_doctor`; Acrylic/lab_dns and nginx refuse to start otherwise |
 | Card refuses K2 (`bad_certificate`) | Same code path as the accepted Python leaf (`issue_leaf`), depth-1, `pki.py check`; failure visible in `error.log` with the alert number |
 | The eIM drops the session between two requests | eIM keeps 5 s keep-alive: measure gaps in §1.1, raise at build time; nginx `proxy_timeout` ≫ |
 | http-vs-stream mistake (session lost at the eIM) | Decided by evidence (§0.3): stream; the loopback test asserts one upstream connection per TLS session |
@@ -610,9 +732,12 @@ the same table as recorded in `NGINX_SETUP.md`.
    and the K3–K5 file names change.)
 2. Result of §1.2: the card's `eimFqdn`, anchor type and fingerprint — and is
    the matching CA (`certs tls/certs/…`) still on the laptop?
-3. Topology T1/T2/T3 — does a VPS or a public IP exist already? Is the mobile
-   on a public operator or on a private lab network?
+3. Which BIP handler opens the card's channels on the laptop — the mobile
+   simulator (1b: name and whether it has a DNS-server setting) or this
+   repository's Python modem (1a)? Acrylic already installed, or prefer
+   `lab_dns.py`?
 4. Platform P1/P2/P3 — is WSL2 or Docker Desktop installed on the laptop?
+   Is port 443 free on Windows?
 5. Option A (plain loopback upstream) acceptable, or must the eIM keep TLS (B)?
 6. Gate decision E1 (patch the eIM's constants) vs E2 (Python adapter) if §1.3
    mismatches.
@@ -648,6 +773,10 @@ the same table as recorded in `NGINX_SETUP.md`.
   `tests/test_tls_mitm.py` for the loopback harness, `samples/` for
   fixtures.
 - Never run a command that writes to the card, and never regenerate the
-  anchor; the author does card-side operations.
+  anchor; the author does card-side operations. The loopback adapter script
+  changes the author's Windows network configuration: the author runs it,
+  never the model.
+- Both DNS developments of §1.4 are deliverables, whichever the author ends
+  up using; do not drop one because the other worked first.
 - Keep commits per phase; each commit message states which §4 step it
   closes. Do not push: the author pushes.
