@@ -145,6 +145,16 @@ def ensure_ca(cfg) -> tuple[Path, Path]:
             ),
             critical=True,
         )
+        # SKI/AKI : RFC 5280 §4.2.1.1-2 les exige sur un certificat de CA, et la
+        # verification stricte d'OpenSSL 3 (par defaut dans le contexte client de
+        # Python 3.13) refuse sinon la chaine avec "Missing Subject Key Identifier".
+        .add_extension(
+            x509.SubjectKeyIdentifier.from_public_key(key.public_key()), critical=False
+        )
+        .add_extension(
+            x509.AuthorityKeyIdentifier.from_issuer_public_key(key.public_key()),
+            critical=False,
+        )
         .sign(key, _signature_hash())
     )
 
