@@ -62,16 +62,22 @@ _TAG_OTHER_ADDRESS = 0x3E        # 0x21 IPv4 + 4 bytes, 0x57 IPv6 + 16 bytes
 _CMD_OPEN_CHANNEL = 0x40
 _TRANSPORT_NAMES = {0x01: "UDP", 0x02: "TCP", 0x03: "TCP-server", 0x04: "UDP-server"}
 
-# What plan section 1.1 expects the Thales card to do (for the "match?" column).
+# What the real card does (for the "match?" column). DNS/TCP/TLS from plan
+# section 1.1; the HTTP contract was confirmed by the author on 2026-10-17:
+# the card posts the generic ASN.1 path with the SGP.32 v2.1.0 admin protocol,
+# exactly what onomondo-eim-cpp expects (docs/NGINX_SETUP.md section 4).
+# Note: the bench's own simulation (ipae-xplorer/samples, tools/simulate_run.py)
+# still models the older /gsma/rsp2/esipa/<fn> + application/x-asn1 + v1.0.0
+# contract, so it reports DIFFERS on those three HTTP rows -- that is expected.
 _EXPECTED = {
     "dns_server": "8.8.8.8:53",
     "tcp_port": 443,
     "tls_version": "TLSv1.2",
     "cipher": "ECDHE-ECDSA-AES128-GCM-SHA256",
     "method": "POST",
-    "path_prefix": "/gsma/rsp2/esipa/",
-    "content_type": "application/x-asn1",
-    "admin_protocol": "gsma/rsp/v1.0.0",
+    "path": "/gsma/rsp2/asn1",
+    "content_type": "application/x-gsma-rsp-asn1",
+    "admin_protocol": "gsma/rsp/v2.1.0",
     "user_agent": "gsma-rsp-ipae",
 }
 
@@ -413,9 +419,7 @@ def _report(proxy: dict | None, opens: list[dict]) -> str:
             w(f"- {req['method']} {req['path']} (Host: {req['host']}, "
               f"Content-Type: {req['content_type']}, Content-Length: {req['content_length']})")
             if req["path"]:
-                prefix_ok = req["path"].startswith(_EXPECTED["path_prefix"])
-                w(f"    path prefix [{'match' if prefix_ok else 'DIFFERS'} "
-                  f"(expected {_EXPECTED['path_prefix']}*)]")
+                w(f"    path [{_verdict(req['path'], _EXPECTED['path'])}]")
         for resp in proxy["responses"]:
             w(f"- -> {resp['status']} {resp['reason']} "
               f"(Content-Type: {resp['content_type']}, Content-Length: {resp['content_length']})")

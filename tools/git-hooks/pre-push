@@ -1,0 +1,55 @@
+#!/bin/sh
+# pre-push: last check before anything leaves the laptop (plan §3.2, defence in depth).
+#
+# Installed together with pre-commit by `git config core.hooksPath tools/git-hooks`.
+# For every ref being pushed, every file added or changed by the commits that are
+# new to the remote is scanned at the pushed tip with the same rules as pre-commit
+# (name, PEM armor, age identity), so a key that slipped in with
+# `git commit --no-verify`, a rebase or a merge is still refused here.
+# stdin: "<local ref> <local sha> <remote ref> <remote sha>" lines (git's contract).
+
+armor_begin="-----BEGIN"
+kw="PRIVATE"
+agekw="AGE-SECRET"
+pattern="${armor_begin} [A-Z0-9 ]*${kw} KEY-----|${agekw}-KEY-1"
+zero=0000000000000000000000000000000000000000
+
+scan_blob() {
+    name=$1
+    spec=$2
+    lower=$(printf '%s' "$name" | tr 'A-Z' 'a-z')
+    case "$lower" in
+        *.key|*.key.*|*.p12|*.pfx|*.der|*.p8|*.pk8|*.pkcs8|*.ppk|*.jks|*.keystore|*.age)
+            printf 'pre-push: REFUSED %s (private key material by name)\n' "$name" >&2
+            printf '%s\n' "$name"
+            return
+            ;;
+    esac
+    if git show "$spec" 2>/dev/null | tr -d '\000' | grep -a -E -q -- "$pattern"; then
+        printf 'pre-push: REFUSED %s (contains a PEM private key or an age identity)\n' "$name" >&2
+        printf '%s\n' "$name"
+    fi
+}
+
+refused=$(
+    while read -r local_ref local_sha remote_ref remote_sha; do
+        [ -n "$local_sha" ] || continue
+        [ "$local_sha" = "$zero" ] && continue             # a deletion pushes nothing
+        if [ "$remote_sha" = "$zero" ]; then
+            base=$(git hash-object -t tree /dev/null)      # new branch: compare with the empty tree
+        else
+            base=$remote_sha
+        fi
+        git diff --name-only --diff-filter=ACMRT -z "$base" "$local_sha" | tr '\0' '\n' \
+            | while IFS= read -r path; do
+                [ -n "$path" ] || continue
+                scan_blob "$path" "$local_sha:./$path"
+            done
+    done
+)
+
+if [ -n "$refused" ]; then
+    printf 'pre-push: push aborted. Remove the key from history before pushing.\n' >&2
+    exit 1
+fi
+exit 0

@@ -12,3 +12,22 @@ node_modules/
 # (ipae-xplorer/tools/html-to-pdf.mjs, tools/screenshot-tabs.mjs), never committed
 ipae-xplorer/docs/*.pdf
 ipae-xplorer/docs/screenshots/
+
+# secrets (docs/NGINX_PROXY_PLAN.md §3.2): only secrets/README.md and *.example are tracked;
+# every key/certificate container stays under $IPAE_LAB_SECRETS, outside the repository
+secrets/*
+!secrets/README.md
+!secrets/*.example
+!secrets/*.example.*
+*.key
+*.pem
+*.p12
+*.pfx
+*.der
+certs tls/
+certs/
+
+# machine-specific nginx settings (no secrets, but laptop paths): keep the example only
+nginx/settings.toml
+nginx/adapter.toml
+*.age
