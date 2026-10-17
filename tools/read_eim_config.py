@@ -128,21 +128,85 @@ def _reencode(tag: int, value: bytes) -> bytes:
 # Decode one EimConfigurationData SEQUENCE
 # --------------------------------------------------------------------------- #
 
-def _describe_tls_anchor(tag: int, value: bytes) -> tuple[str, str]:
-    """Return (choice arm + mounting hint, SHA-256 fingerprint of the inner DER)."""
+_TLS_ARMS = {0xA0: "trustedEimPkTls", 0xA1: "trustedCertificateTls"}
+_PK_ARMS = {0xA0: "eimPublicKey", 0xA1: "eimCertificate"}
+
+
+def _choice_arm(value: bytes, arms: dict[int, str]) -> tuple[str, int, bytes]:
+    """Resolve a CHOICE carried under an EXPLICIT context tag ([5] / [6]).
+
+    The SGP.32 modules are defined with AUTOMATIC TAGS: the CHOICE alternatives are
+    IMPLICIT [0] / [1], so the SubjectPublicKeyInfo or Certificate arrives as
+    ``A0`` / ``A1`` *replacing* its own SEQUENCE tag. The canonical DER -- what
+    ``pki.py fingerprint`` hashes -- is rebuilt with the universal tag 0x30. A
+    universal 0x30 (explicit-style encoders) is accepted and classified by shape.
+    Returns (arm name, tag seen, canonical DER).
+    """
     inner = _parse_tlvs(value)
     if not inner:
-        return ("empty", "")
+        return "empty", 0, b""
     itag, ival = inner[0]
-    der = _reencode(itag, ival)
-    fp = _sha256_colon(der)
-    # trustedEimPkTls = SubjectPublicKeyInfo; trustedCertificateTls = Certificate.
-    sub = _parse_tlvs(ival)
-    looks_like_cert = len(sub) >= 2 and _is_constructed(sub[0][0])
-    if looks_like_cert:
-        return ("trustedCertificateTls (Certificate) -> mounting A (CA cert) "
-                "or B (server cert)", fp)
-    return ("trustedEimPkTls (SubjectPublicKeyInfo) -> mounting C (raw key)", fp)
+    if itag in arms:
+        return arms[itag], itag, _reencode(0x30, ival)
+    if itag == 0x30:
+        sub = _parse_tlvs(ival)
+        # Certificate = SEQ { tbsCertificate SEQ, signatureAlgorithm SEQ, signature BIT STRING }
+        # SubjectPublicKeyInfo = SEQ { algorithm SEQ, subjectPublicKey BIT STRING }
+        is_cert = (len(sub) == 3 and _is_constructed(sub[0][0]) and _is_constructed(sub[1][0])
+                   and sub[2][0] == 0x03)
+        cert_name = next(n for n in arms.values() if "Cert" in n)
+        pk_name = next(n for n in arms.values() if "Cert" not in n)
+        return (cert_name if is_cert else pk_name), itag, _reencode(0x30, ival)
+    return f"unknown tag 0x{itag:02X}", itag, _reencode(itag, ival)
+
+
+def _spki_of_certificate(cert_der: bytes) -> bytes | None:
+    """The SubjectPublicKeyInfo DER inside a Certificate (stdlib TLV walk)."""
+    top = _parse_tlvs(cert_der)
+    if not top or not _is_constructed(top[0][0]):
+        return None
+    parts = _parse_tlvs(top[0][1])                 # tbsCertificate, signatureAlgorithm, signature
+    if not parts:
+        return None
+    fields = _parse_tlvs(parts[0][1])
+    # [0] version (optional), serialNumber, signature, issuer, validity, subject, subjectPublicKeyInfo
+    idx = 6 if fields and fields[0][0] == 0xA0 else 5
+    if len(fields) <= idx:
+        return None
+    tag, val = fields[idx]
+    return _reencode(tag, val) if tag == 0x30 else None
+
+
+def _describe_tls_anchor(value: bytes) -> dict:
+    """trustedPublicKeyDataTls: arm, canonical DER fingerprint (== pki.py fingerprint), SPKI."""
+    arm, itag, der = _choice_arm(value, _TLS_ARMS)
+    out = {"trustedPublicKeyDataTls_tag": f"0x{itag:02X}", "trustedPublicKeyDataTls_der_len": len(der)}
+    if arm == "trustedCertificateTls":
+        out["trustedPublicKeyDataTls"] = ("trustedCertificateTls (Certificate) -> mounting A (CA cert) "
+                                         "or B (server cert)")
+        out["trustedPublicKeyDataTls_sha256"] = _sha256_colon(der)
+        spki = _spki_of_certificate(der)
+        if spki:
+            out["trustedPublicKeyDataTls_spki_sha256"] = _sha256_colon(spki)
+    elif arm == "trustedEimPkTls":
+        out["trustedPublicKeyDataTls"] = "trustedEimPkTls (SubjectPublicKeyInfo) -> mounting C (raw key)"
+        out["trustedPublicKeyDataTls_sha256"] = _sha256_colon(der)
+        out["trustedPublicKeyDataTls_spki_sha256"] = _sha256_colon(der)
+    else:
+        out["trustedPublicKeyDataTls"] = arm
+        out["trustedPublicKeyDataTls_sha256"] = _sha256_colon(der)
+    return out
+
+
+def _describe_eim_public_key(value: bytes) -> dict:
+    """eimPublicKeyData: arm and the SPKI fingerprint (== render_eim_config's K3 SPKI sha256)."""
+    arm, _itag, der = _choice_arm(value, _PK_ARMS)
+    kind = "Certificate" if arm == "eimCertificate" else "SubjectPublicKeyInfo"
+    out = {"eimPublicKeyData": f"{arm} ({kind})"}
+    spki = _spki_of_certificate(der) if arm == "eimCertificate" else (der if arm == "eimPublicKey" else None)
+    if spki:
+        out["eimPublicKeyData_spki_sha256"] = _sha256_colon(spki)
+    return out
 
 
 def _decode_eim_entry(seq: bytes) -> dict:
@@ -161,16 +225,9 @@ def _decode_eim_entry(seq: bytes) -> dict:
         elif tag == 0x84:
             entry["associationToken"] = _int(value)
         elif tag == 0xA5:
-            inner = _parse_tlvs(value)
-            if inner and _is_constructed(inner[0][0]) and len(_parse_tlvs(inner[0][1])) >= 2 \
-                    and _is_constructed(_parse_tlvs(inner[0][1])[0][0]):
-                entry["eimPublicKeyData"] = "eimCertificate (Certificate)"
-            else:
-                entry["eimPublicKeyData"] = "eimPublicKey (SubjectPublicKeyInfo)"
+            entry.update(_describe_eim_public_key(value))
         elif tag == 0xA6:
-            arm, fp = _describe_tls_anchor(tag, value)
-            entry["trustedPublicKeyDataTls"] = arm
-            entry["trustedPublicKeyDataTls_sha256"] = fp
+            entry.update(_describe_tls_anchor(value))
         elif tag == 0x87:
             bits = []
             if len(value) >= 2:
@@ -318,8 +375,14 @@ def _print_entries(entries: list[dict]) -> None:
         print(f"- counterValue:            {e.get('counterValue', 'unknown')}")
         print(f"- associationToken:        {e.get('associationToken', 'unknown')}")
         print(f"- eimPublicKeyData:        {e.get('eimPublicKeyData', 'unknown')}")
-        print(f"- trustedPublicKeyDataTls: {e.get('trustedPublicKeyDataTls', 'unknown')}")
-        print(f"- ...TLS DER SHA-256:      {e.get('trustedPublicKeyDataTls_sha256', 'unknown')}")
+        print(f"- ...K3 SPKI SHA-256:      {e.get('eimPublicKeyData_spki_sha256', 'unknown')}"
+              "   (== render_eim_config.py's \"K3 SPKI sha256\")")
+        print(f"- trustedPublicKeyDataTls: {e.get('trustedPublicKeyDataTls', 'unknown')}"
+              f"   [tag {e.get('trustedPublicKeyDataTls_tag', '?')}, DER {e.get('trustedPublicKeyDataTls_der_len', '?')} B]")
+        print(f"- ...anchor DER SHA-256:   {e.get('trustedPublicKeyDataTls_sha256', 'unknown')}"
+              "   (== pki.py fingerprint pki/anchor.crt; the value for --card-fingerprint)")
+        print(f"- ...anchor SPKI SHA-256:  {e.get('trustedPublicKeyDataTls_spki_sha256', 'unknown')}"
+              "   (== pki.py fingerprint --spki; mounting C)")
         print(f"- eimSupportedProtocol:    {e.get('eimSupportedProtocol', 'unknown')}")
         print(f"- indirectProfileDownload: {e.get('indirectProfileDownload', False)}")
 

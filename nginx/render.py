@@ -111,8 +111,10 @@ def _chmod(path: Path, mode: int) -> None:
 
 
 def _write_private(path: Path, data: bytes) -> None:
-    """Create or overwrite a private file that is 0600 from its first byte."""
-    fd = os.open(str(path), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    """Create or overwrite a private file that is 0600 from its first byte, then verify it."""
+    import stat
+    flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_BINARY", 0)
+    fd = os.open(str(path), flags, 0o600)
     try:
         fh = os.fdopen(fd, "wb")
     except Exception:
@@ -124,6 +126,12 @@ def _write_private(path: Path, data: bytes) -> None:
         fh.write(data)
     if os.name == "nt":
         _chmod(path, 0o600)
+        return
+    mode = stat.S_IMODE(os.stat(path).st_mode)
+    if mode & 0o077:
+        path.unlink(missing_ok=True)
+        raise RenderError(f"{path} came out {oct(mode)} instead of 0600: this filesystem does not honour "
+                          "permissions; keep $IPAE_LAB_SECRETS on a Linux filesystem (not /mnt/c)")
 
 
 def copy_k2(src_crt: Path, src_key: Path, certs_dir: Path, secrets: Path) -> tuple[Path, Path]:

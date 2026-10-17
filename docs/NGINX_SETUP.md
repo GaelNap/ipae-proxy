@@ -72,7 +72,7 @@ python tools/read_eim_config.py --raw
 | `eimFqdn` | `localhost.des.com` |
 | `trustedPublicKeyDataTls` CHOICE | `trustedCertificateTls` = **CA certificate** |
 | **Mounting (plan §3.1)** | **A** — leaf K2 signed directly by the CA anchor K1 (depth-1) |
-| anchor SHA-256 (DER) | **UNKNOWN** — fill from `read_eim_config.py`; the lab CA must match it |
+| anchor SHA-256 (DER) | **UNKNOWN** — fill from `read_eim_config.py` ("anchor DER SHA-256", the Certificate with its universal tag restored: SGP.32's AUTOMATIC TAGS carry it as `A1`); must equal `pki.py fingerprint anchor.crt` |
 | `eimPublicKeyData` | **UNKNOWN** — expect K3's SPKI/cert |
 | `eimSupportedProtocol` | **UNKNOWN** — expect `eimRetrieveHttps` |
 | `counterValue` | **UNKNOWN** — must agree with the eIM's `counter_value` (default 1) |
@@ -293,6 +293,30 @@ each verified by three skeptics; the real and proportionate ones were applied):
 - Not applied (not worth their code for a one-person lab, documented instead):
   an ASN.1 sniffer in sh, newline-safe path handling.
 
+Second round (the review's completeness critic, after the fixes above):
+
+- `read_eim_config.py` hashed the anchor with the card's context tag. SGP.32 is
+  defined with **AUTOMATIC TAGS**: the CHOICE alternatives of
+  `trustedPublicKeyDataTls` / `eimPublicKeyData` are IMPLICIT `[0]`/`[1]`, so a
+  Certificate arrives as `A1 len body` with its SEQUENCE tag replaced — the
+  printed SHA-256 could never equal `pki.py fingerprint anchor.crt`, and the
+  tools would have declared the right CA "not the card's". The tool now resolves
+  the arm from the tag, restores the universal tag before hashing, and also
+  prints the SPKI fingerprints (the K3 one equals `render_eim_config.py`'s).
+  `tests/test_read_eim_config.py` builds both encodings from real certificates.
+- `pki.py manifest` re-run bare (what the doctor asks after a K2 rotation) kept
+  dropping the recorded card facts; it now carries them over unless a new value
+  is given. The doctor also checks leaves issued after the last manifest (with a
+  "not in MANIFEST" warning) instead of skipping them.
+- `pre-push` scans every commit new to the remote (a key added then removed in
+  the pushed range is still history) and refuses rather than skips when the
+  remote tip is unknown locally.
+- `issue-leaf` validates the anchor pair first (encrypted key, DER cert,
+  mismatch → a message, not a traceback).
+- Private files: `O_BINARY` on Windows (no CRLF rewrite of PEM through the CRT),
+  and a re-stat after creation so a filesystem that accepts and ignores `chmod`
+  (DrvFs, SMB) is an error with the file removed, not a 0644 key.
+
 Laptop steps (Phase 1 step 2), in this order:
 
 ```
@@ -474,6 +498,7 @@ REM 1. PKI (Phase 1 step 2): the CA the card trusts, then K2
 python tools\pki.py import-ca <lab-ca.crt> <lab-ca.key>
 REM    (no CA yet? python tools\pki.py init-ca --i-know-this-reloads-the-card, then load pki\anchor.der into the card)
 python tools\read_eim_config.py --raw                       REM eimFqdn, anchor type + SHA-256, eimPublicKeyData, counterValue
+REM    its "anchor DER SHA-256" must equal:  python tools\pki.py fingerprint %IPAE_LAB_SECRETS%\pki\anchor.crt
 python tools\pki.py issue-leaf --fqdn localhost.des.com
 python tools\pki.py manifest --fqdn localhost.des.com --card-fingerprint <SHA-256 from the card> --card-fqdn localhost.des.com
 python tools\pki.py check    --fqdn localhost.des.com --card-fingerprint <same> --card-fqdn localhost.des.com

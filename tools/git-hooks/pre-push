@@ -2,10 +2,12 @@
 # pre-push: last check before anything leaves the laptop (plan §3.2, defence in depth).
 #
 # Installed together with pre-commit by `git config core.hooksPath tools/git-hooks`.
-# For every ref being pushed, every file added or changed by the commits that are
-# new to the remote is scanned at the pushed tip with the same rules as pre-commit
-# (name, PEM armor, age identity), so a key that slipped in with
-# `git commit --no-verify`, a rebase or a merge is still refused here.
+# Every commit that is new to the remote is scanned -- each file it adds or changes,
+# at that commit -- with the same rules as pre-commit (name, PEM armor, age identity).
+# So a key that slipped in with `git commit --no-verify`, even if a later commit
+# removed it again, is still refused: it would be in the pushed history. When the
+# remote tip is unknown locally (force push without fetch), the whole history of
+# the pushed tip is scanned rather than skipped.
 # stdin: "<local ref> <local sha> <remote ref> <remote sha>" lines (git's contract).
 
 armor_begin="-----BEGIN"
@@ -35,16 +37,23 @@ refused=$(
     while read -r local_ref local_sha remote_ref remote_sha; do
         [ -n "$local_sha" ] || continue
         [ "$local_sha" = "$zero" ] && continue             # a deletion pushes nothing
-        if [ "$remote_sha" = "$zero" ]; then
-            base=$(git hash-object -t tree /dev/null)      # new branch: compare with the empty tree
+        if [ "$remote_sha" = "$zero" ] || ! git cat-file -e "$remote_sha^{commit}" 2>/dev/null; then
+            range=$local_sha                                # new branch, or an unknown remote tip
         else
-            base=$remote_sha
+            range="$remote_sha..$local_sha"
         fi
-        git diff --name-only --diff-filter=ACMRT -z "$base" "$local_sha" | tr '\0' '\n' \
-            | while IFS= read -r path; do
-                [ -n "$path" ] || continue
-                scan_blob "$path" "$local_sha:./$path"
-            done
+        if ! commits=$(git rev-list "$range" 2>/dev/null); then
+            printf 'pre-push: cannot list the commits of %s; refusing\n' "$range" >&2
+            printf '%s\n' "(unresolvable range $range)"
+            continue
+        fi
+        for commit in $commits; do
+            git diff-tree --no-commit-id -r -m --root --name-only --diff-filter=ACMRT -z "$commit" \
+                | tr '\0' '\n' | while IFS= read -r path; do
+                    [ -n "$path" ] || continue
+                    scan_blob "$path@$commit" "$commit:./$path"
+                done
+        done
     done
 )
 

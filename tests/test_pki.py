@@ -393,6 +393,9 @@ def test_prepush_hook_refuses_history_carrying_a_key(tmp_path):
     git("add", "notes.txt")
     git("commit", "-q", "-m", "slipped through --no-verify", "--no-verify")
     leaked = git("rev-parse", "HEAD")
+    git("rm", "-q", "notes.txt")
+    git("commit", "-q", "-m", "removed again, but it is still in history", "--no-verify")
+    cleaned = git("rev-parse", "HEAD")
 
     def push(local_sha: str, remote_sha: str) -> int:
         line = f"refs/heads/main {local_sha} refs/heads/main {remote_sha}\n"
@@ -400,8 +403,11 @@ def test_prepush_hook_refuses_history_carrying_a_key(tmp_path):
                               input=line, text=True, capture_output=True).returncode
 
     assert push(leaked, clean) != 0, "the commit new to the remote carries a key"
+    assert push(cleaned, clean) != 0, "added then removed inside the pushed range: still history"
     assert push(clean, "0" * 40) == 0, "a new branch with only the clean commit is fine"
     assert push(leaked, "0" * 40) != 0, "a new branch whose history carries a key is refused"
+    assert push(cleaned, "f" * 40) != 0, "unknown remote tip: the whole history is scanned, not skipped"
+    assert push(clean, "f" * 40) == 0
     assert push("0" * 40, leaked) == 0, "deleting a remote branch pushes nothing"
 
 
@@ -513,6 +519,52 @@ def test_doctor_survives_a_malformed_manifest_and_bad_names(secrets):
     assert any(i == "MANIFEST.toml" and s == "FAIL" for i, s, _ in rep.rows)
     assert any(i == "K2 anchor" and s == "FAIL" for i, s, _ in rep.rows)
     assert rep.render().endswith("FAIL")
+
+
+def test_manifest_rerun_keeps_the_card_facts(secrets):
+    fp = pki.cert_fingerprint(pki.load_cert(pki.anchor_paths(secrets)[0]))
+    pki.write_manifest(secrets, [FQDN], card_fingerprint=fp, card_fqdn=FQDN)
+    pki.issue_leaf(secrets, FQDN, force=True)                 # the doctor now says "stale"
+    pki.write_manifest(secrets, [FQDN], card_fingerprint=None)   # the bare re-run it asks for
+    m = pki.read_manifest(secrets)
+    assert m["anchor"]["card_sha256"] == fp and m["anchor"]["card_fqdn"] == FQDN
+    rep = secrets_doctor.run(secrets, [], None, strict=False)
+    rows = {i: s for i, s, _ in rep.rows}
+    assert rows["K1 == card anchor"] == "PASS"
+    assert rows[f"K2 {FQDN} == card eimFqdn"] == "PASS"
+    assert rows[f"K2 {FQDN} == MANIFEST"] == "PASS"
+    pki.write_manifest(secrets, [FQDN], card_fingerprint="AA:BB")   # an explicit value still replaces
+    assert pki.read_manifest(secrets)["anchor"]["card_sha256"] == "AA:BB"
+
+
+def test_doctor_checks_leaves_issued_after_the_manifest(secrets):
+    pki.write_manifest(secrets, [FQDN], card_fingerprint=None)
+    pki.issue_leaf(secrets, "second.des.com")
+    rep = secrets_doctor.run(secrets, [], None, strict=False)
+    rows = {i: s for i, s, _ in rep.rows}
+    assert rows["K2 second.des.com check"] == "PASS"
+    assert rows["K2 second.des.com == MANIFEST"] == "WARN"
+    assert rows[f"K2 {FQDN} == MANIFEST"] == "PASS"
+
+
+def test_issue_leaf_explains_an_unusable_anchor(secrets):
+    a_crt, a_key, _ = pki.anchor_paths(secrets)
+    a_key.write_bytes(pki.load_key(a_key).private_bytes(
+        serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+        serialization.BestAvailableEncryption(b"pw")))
+    with pytest.raises(pki.PkiError, match="encrypted"):
+        pki.issue_leaf(secrets, FQDN, force=True)
+    assert not list((secrets / "pki").glob(".leaf-*")), "no temporary bundle left behind"
+
+
+@pytest.mark.skipif(not POSIX, reason="POSIX permission bits")
+def test_a_refused_chmod_is_an_error_and_leaves_no_key(tmp_path, monkeypatch):
+    def deny(*_args, **_kwargs):
+        raise PermissionError("filesystem says no")
+    monkeypatch.setattr(os, "chmod", deny)
+    with pytest.raises(pki.PkiError, match="cannot set mode"):
+        pki.init_ca(tmp_path / "lab", "x", 10, acknowledged=True)
+    assert not (tmp_path / "lab" / "pki" / "anchor.key").exists()
 
 
 @pytest.mark.skipif(not POSIX, reason="POSIX permission bits")

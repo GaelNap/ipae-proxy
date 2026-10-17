@@ -157,7 +157,7 @@ def check_k1(secrets: Path, rep: Report, manifest: dict | None, card_fp: str | N
     if manifest and "anchor" in manifest:
         m = str(manifest["anchor"].get("sha256", ""))
         rep.add("K1 == MANIFEST", PASS if m.upper() == fp else FAIL,
-                "" if m.upper() == fp else "MANIFEST.toml is stale: run pki.py manifest")
+                "" if m.upper() == fp else "MANIFEST.toml is stale: run pki.py manifest (it keeps the card facts)")
         card_fp = card_fp or manifest["anchor"].get("card_sha256")
     else:
         rep.add("K1 == MANIFEST", WARN, "no MANIFEST.toml (run pki.py manifest)")
@@ -213,7 +213,7 @@ def check_k2(secrets: Path, fqdn: str, rep: Report, manifest: dict | None,
         else:
             same = str(entry.get("sha256", "")).upper() == fp
             rep.add(f"{tag} == MANIFEST", PASS if same else FAIL,
-                    "" if same else "MANIFEST.toml is stale: run pki.py manifest")
+                    "" if same else "MANIFEST.toml is stale: run pki.py manifest (it keeps the card facts)")
 
 
 # --------------------------------------------------------------------------- #
@@ -316,10 +316,11 @@ def run(secrets: Path, fqdns: list[str], card_fp: str | None, strict: bool,
 
     if not card_fqdn and manifest and isinstance(manifest.get("anchor"), dict):
         card_fqdn = manifest["anchor"].get("card_fqdn")
-    if not fqdns and manifest:
-        fqdns = [e["fqdn"] for e in manifest.get("leaf", []) if isinstance(e.get("fqdn"), str)]
     if not fqdns:
-        fqdns = _discover_fqdns(secrets)
+        # The manifest's leaves first, then any leaf issued since the last `manifest`
+        # (it gets a "not in MANIFEST" warning instead of being skipped).
+        listed = [e["fqdn"] for e in (manifest or {}).get("leaf", []) if isinstance(e.get("fqdn"), str)]
+        fqdns = listed + [f for f in _discover_fqdns(secrets) if f not in listed]
     if not fqdns:
         rep.add("K2", FAIL, "no leaf found (pki.py issue-leaf --fqdn <eimFqdn>)")
     for fqdn in fqdns:

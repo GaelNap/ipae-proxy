@@ -38,6 +38,7 @@ import argparse
 import os
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -141,7 +142,7 @@ def _chmod(path: Path, mode: int) -> None:
 
 
 def secure_dir(path: Path) -> Path:
-    path.mkdir(parents=True, exist_ok=True)
+    path.mkdir(mode=0o700, parents=True, exist_ok=True)      # born 0700, then verified/forced
     _chmod(path, 0o700)
     return path
 
@@ -248,8 +249,9 @@ def key_matches_cert(key, cert: x509.Certificate) -> bool:
 
 
 def write_private_bytes(path: Path, data: bytes) -> None:
-    """Create or overwrite a private file that is 0600 from its first byte."""
-    fd = os.open(str(path), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    """Create or overwrite a private file that is 0600 from its first byte, then verify it."""
+    flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_BINARY", 0)   # no CRLF rewrite on Windows
+    fd = os.open(str(path), flags, 0o600)
     try:
         fh = os.fdopen(fd, "wb")
     except Exception:
@@ -261,6 +263,13 @@ def write_private_bytes(path: Path, data: bytes) -> None:
         fh.write(data)
     if os.name == "nt":
         _icacls_private(path)
+        return
+    mode = stat.S_IMODE(os.stat(path).st_mode)   # DrvFs / SMB accept chmod and ignore it
+    if mode & 0o077:
+        path.unlink(missing_ok=True)
+        raise PkiError(f"{path} came out {oct(mode)} instead of 0600: this filesystem does not honour "
+                       "permissions (DrvFs under /mnt/c? a network share?); keep $IPAE_LAB_SECRETS on a "
+                       "Linux filesystem")
 
 
 def _write_private_pem(path: Path, key) -> None:
@@ -397,6 +406,10 @@ def issue_leaf(secrets: Path, fqdn: str, mounting: str = "A", force: bool = Fals
     a_crt, a_key, _ = anchor_paths(secrets)
     if not (a_crt.exists() and a_key.exists()):
         raise PkiError(f"no anchor in {a_crt.parent}; run import-ca (or init-ca) first")
+    # A hand-placed anchor (encrypted key, DER cert, mismatched pair) must fail with a
+    # message, not with a traceback out of tls_certs.
+    if not key_matches_cert(_load_key_or_refuse(a_key), _load_cert_or_refuse(a_crt)):
+        raise PkiError(f"{a_key.name} does not match {a_crt.name}; re-import the anchor with import-ca")
     l_crt, l_key = leaf_paths(secrets, fqdn)
     if (l_crt.exists() or l_key.exists()) and not force:
         raise PkiError(f"{l_crt.name} already exists; use --force to rotate K2")
@@ -407,7 +420,10 @@ def issue_leaf(secrets: Path, fqdn: str, mounting: str = "A", force: bool = Fals
     cache = Path(tempfile.mkdtemp(prefix=".leaf-", dir=str(a_crt.parent)))
     combined = None
     try:
-        combined = tls_certs.issue_leaf(_leaf_cfg(secrets, cache), fqdn)
+        try:
+            combined = tls_certs.issue_leaf(_leaf_cfg(secrets, cache), fqdn)
+        except (tls_certs.CertificateError, TypeError, ValueError) as exc:
+            raise PkiError(f"cannot sign the leaf with the anchor: {exc.__class__.__name__}: {exc}") from exc
         _chmod(combined, 0o600)                   # the cert+key bundle is private from now on
         blocks = {m.group(1).decode(): m.group(0) for m in _PEM_BLOCK.finditer(combined.read_bytes())}
         cert_pem = blocks.get(_LABEL_CERT)
@@ -602,6 +618,18 @@ def write_manifest(secrets: Path, fqdns: list[str], card_fingerprint: str | None
         has_ski = True
     except x509.ExtensionNotFound:
         has_ski = False
+
+    # A bare re-run (what the doctor asks for after a K2 rotation) keeps the card
+    # facts already recorded; only an explicit new value replaces them.
+    try:
+        previous = read_manifest(secrets) or {}
+    except PkiError:
+        previous = {}
+    prev_anchor = previous.get("anchor", {}) if isinstance(previous.get("anchor"), dict) else {}
+    if card_fingerprint is None:
+        card_fingerprint = prev_anchor.get("card_sha256")
+    if card_fqdn is None:
+        card_fqdn = prev_anchor.get("card_fqdn")
 
     lines = [
         "# $IPAE_LAB_SECRETS/pki/MANIFEST.toml -- fingerprints and subjects only, no secrets.",

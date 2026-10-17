@@ -46,9 +46,11 @@ the card with `bad_certificate`).
    any staged file named like a key container (`*.key`, `*.key.*`, `*.p12`,
    `*.pfx`, `*.der`, `*.p8`, `*.ppk`, `*.jks`, `*.age`, …) or whose content holds
    a PEM private-key armor or an age identity (NUL bytes stripped first, so a
-   UTF-16 copy is caught too); `pre-push` re-scans every file the pushed commits
-   add or change, so a `--no-verify` commit still stops at the laptop. Install
-   once per clone (also on the laptop):
+   UTF-16 copy is caught too); `pre-push` scans **every commit** new to the remote,
+   so a key committed with `--no-verify` still stops at the laptop even if a later
+   commit removed it (it would be in the pushed history), and an unknown remote
+   tip makes it scan the whole history rather than skip. Install once per clone
+   (also on the laptop):
 
    ```
    git config core.hooksPath tools/git-hooks
