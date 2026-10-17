@@ -50,9 +50,10 @@ def _add_common_arguments(parser: argparse.ArgumentParser) -> None:
                         help="periode du trigger TAC en secondes")
     parser.add_argument("--no-tac", dest="no_tac", action="store_true",
                         help="desactive le trigger TAC periodique")
-    parser.add_argument("--tls-mode", dest="tls_mode", choices=("mitm", "relay"),
+    parser.add_argument("--tls-mode", dest="tls_mode", choices=("mitm", "relay", "plain"),
                         help="mitm = double terminaison TLS (journalise le clair) ; "
-                             "relay = relais d'octets, TLS bout-en-bout")
+                             "relay = relais d'octets, TLS bout-en-bout ; "
+                             "plain = clair venant de nginx, une connexion eIM par connexion (banc nginx)")
 
 
 def build_parser() -> argparse.ArgumentParser:

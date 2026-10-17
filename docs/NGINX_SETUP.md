@@ -4,7 +4,7 @@ Companion to `docs/NGINX_PROXY_PLAN.md`. This file records the Phase 0 (§1)
 discovery and decisions, and will grow into "the exact setup that worked"
 (plan §1.6, §8). It is the single sheet the author rebuilds the bench from.
 
-- **Status**: Phase 0 complete. Decisions below; items the author must still
+- **Status**: Phase 0 complete; Phases 1–3 delivered (§10–§12). Decisions below; items the author must still
   confirm are marked **UNKNOWN**; defaults taken in the author's absence are
   marked **ASSUMED** (plan "rules of engagement").
 - **Branch**: work on `claude/nginx-proxy-impl` (cut from `claude/nginx-proxy-plan`).
@@ -23,7 +23,7 @@ discovery and decisions, and will grow into "the exact setup that worked"
 | 3 | Topology / BIP handler | Mobile simulator **MS4G** on the laptop, DNS setting available; local DNS via **Acrylic** (installed) or `lab_dns.py`. A fully-local variant of T3 — nothing public. |
 | 4 | Platform | **P3 — Windows `nginx.exe`** (stream + stream_ssl; **no njs**) |
 | 5 | Upstream leg | **Option B — the eIM keeps TLS** |
-| 6 | Gate decision (if §1.3 mismatches) | **UNKNOWN** → defaulted to **E2** (**ASSUMED**; see §4). On P3 the Python adapter is already required for capture, and the plan's §1.3 names E2 as "the path when njs is unavailable". |
+| 6 | Gate decision (if §1.3 mismatches) | **Not needed — the gate matches.** The author confirmed (2026-10-17) that the card sends `POST /gsma/rsp2/asn1`, `Content-Type: application/x-gsma-rsp-asn1`, `X-Admin-Protocol: gsma/rsp/v2.1.0`, exactly what onomondo-eim-cpp expects (§4). The §2.5 adapter is still required on P3, for **capture only** (no rewrite). |
 | 7 | Real Thales logs | at `C:/Users/t0278579/Downloads` (for `card_contract.py`). Client certificate from the card: **UNKNOWN**. TLS session resumption: **UNKNOWN**. |
 
 ---
@@ -37,17 +37,18 @@ must stay stable across runs — plan §5 regression check):
 python tools/card_contract.py C:/Users/t0278579/Downloads
 ```
 
-Until then, the values below come from `ipae-xplorer/samples` (the bench's own
-simulation, which §1.1 says "mirrors the real card") and are the working
-assumption. `tools/card_contract.py` decodes them straight from the logs; its
-output on the sample run is:
+Until then, the DNS/TCP/TLS rows below come from `ipae-xplorer/samples` (the
+bench's own simulation) and are the working assumption; the **HTTP row is the
+author's confirmed real-card contract** (2026-10-17), which supersedes the
+sample on path, content type and admin protocol. `tools/card_contract.py`
+decodes the same fields straight from the logs:
 
 | Item | Observed (sample) | nginx / adapter consequence |
 |---|---|---|
 | DNS server (OPEN CHANNEL UDP) | `8.8.8.8:53` | the FQDN must resolve (via MS4G's DNS → Acrylic/`lab_dns.py`) to the address nginx binds |
 | TCP destination (OPEN CHANNEL TCP) | `<resolved>:443` | nginx listens on `:443` |
 | TLS | TLS 1.2, `ECDHE-ECDSA-AES128-GCM-SHA256`, P-256; SNI usually present; one ClientHello seen **without SNI** | pin TLS 1.2 + C02B; present K2 on the **default** server |
-| HTTP request | `POST /gsma/rsp2/esipa/<fn>`, `Content-Type: application/x-asn1`, `X-Admin-Protocol: gsma/rsp/v1.0.0`, `User-Agent: gsma-rsp-ipae` | **mismatches the eIM** (see §4 gate) |
+| HTTP request | **Real card (author-confirmed)**: `POST /gsma/rsp2/asn1`, `Content-Type: application/x-gsma-rsp-asn1`, `X-Admin-Protocol: gsma/rsp/v2.1.0`. (The bench's `simulate_run.py` sample still models the older `/gsma/rsp2/esipa/<fn>` / `application/x-asn1` / `v1.0.0` contract and differs on these three fields.) | **matches the eIM** (§4), no rewrite |
 | Procedure | `getEimPackage` → `handleNotification` on **one** TLS connection, keep-alive | 1:1 stream mapping; long idle timeout |
 | Idle gaps | 0.2 s in the sample; **UNKNOWN** on the real card | if real gaps > 5 s, raise the eIM keep-alive (§5) |
 | Client certificate | none in the sample; **UNKNOWN** on the real card | `ssl_verify_client off` for now (Phase 5 wires `optional`) |
@@ -119,41 +120,26 @@ Facts re-verified in `src/esipa_server.cpp` (see Verification log):
 | Item | onomondo-eim-cpp | card (expected, confirm via §1) | match? |
 |---|---|---|---|
 | ESipa listen | `127.0.0.1:8000`, TLS on by default (`esipa_ssl_disable: false`) | — | nginx/adapter upstream |
-| Path | ASN.1 binding only, `POST /gsma/rsp2/asn1`; `POST /gsma/rsp2/esipa/*` → **501** | `POST /gsma/rsp2/esipa/<fn>` | **MISMATCH** |
-| Content-Type | `application/x-gsma-rsp-asn1` (else **415**) | `application/x-asn1` | **MISMATCH** |
-| `X-Admin-Protocol` | `gsma/rsp/v2.1.0` (else **400**, checked in a **pre-routing handler on every POST**) | `gsma/rsp/v1.0.0` | **MISMATCH** |
+| Path | ASN.1 binding only, `POST /gsma/rsp2/asn1`; `POST /gsma/rsp2/esipa/*` → **501** | `POST /gsma/rsp2/asn1` (author-confirmed) | **match** |
+| Content-Type | `application/x-gsma-rsp-asn1` (else **415**) | `application/x-gsma-rsp-asn1` (author-confirmed) | **match** |
+| `X-Admin-Protocol` | `gsma/rsp/v2.1.0` (else **400**, checked in a **pre-routing handler on every POST**) | `gsma/rsp/v2.1.0` (author-confirmed) | **match** |
 | Session identity | TCP peer `remote_addr:remote_port` (`request_pid`) | one TLS connection per procedure | **stream 1:1** |
 | Keep-alive idle timeout | **5 s** (`CPPHTTPLIB_KEEPALIVE_TIMEOUT_SECOND`, compile-time) | gaps UNKNOWN | raise at build if needed |
-| SGP.32 version | v2.1.0 admin protocol (ASN.1 binding, SGP.32 §6.1.1) | v1.0.0 (card) | note it |
+| SGP.32 version | v2.1.0 admin protocol (ASN.1 binding, SGP.32 §6.1.1) | v2.1.0 (card, author-confirmed) | **match** |
 
-A **three-way gate mismatch** is near-certain (path, content-type, admin
-protocol), so a decision is required.
+### Decision: no gate action — the contract matches
 
-### Decision: **E2 — Python plaintext adapter rewrites + traces** (ASSUMED)
+The author confirmed on 2026-10-17 that the card sends the eIM's exact path,
+content type and admin-protocol value, so neither E1 (patch the eIM) nor the E2
+rewrite is needed. The §2.5 Python adapter stays in the P3 data path for
+**capture only**; its header-rewrite table is left empty (it is table-driven, so
+it can be switched on later if `card_contract.py` on a real log ever shows a
+drift).
 
-Rationale: on **P3** there is no njs, so the §2.5 adapter is already in the data
-path for capture; having it also rewrite the three fields costs nothing extra
-and keeps the eIM standards-compliant (unmodified). Plan §1.3 explicitly names
-E2 as "the path when njs is unavailable".
-
-Adapter rewrite table (confirm the "from" side against `card_contract.py` on the
-real logs):
-
-| field | from (card) | to (eIM) |
-|---|---|---|
-| request line path | `/gsma/rsp2/esipa/<fn>` | `/gsma/rsp2/asn1` |
-| `Content-Type` | `application/x-asn1` | `application/x-gsma-rsp-asn1` |
-| `X-Admin-Protocol` | `gsma/rsp/v1.0.0` | `gsma/rsp/v2.1.0` |
-
-The eIM answers with `X-Admin-Protocol: gsma/rsp/v2.1.0` and
-`Content-Type: application/x-gsma-rsp-asn1`; if the card is strict about the
-response headers, the adapter rewrites them back on the response leg too
-(table-driven, both directions).
-
-**Alternative E1** (not chosen): patch three constants and add one route in
-`src/esipa_server.cpp` behind a config flag so the eIM accepts the card's path,
-type and protocol. Available if the author prefers to touch the C++ instead; it
-still needs the adapter for capture on P3.
+`card_contract.py`'s "match?" column checks against these confirmed values; run
+it on the real logs to keep this table honest. (On the bench's own
+`ipae-xplorer/samples` it reports DIFFERS on the three HTTP rows, because that
+simulation models the older contract — expected.)
 
 ---
 
@@ -172,7 +158,7 @@ through the Python adapter, the adapter (not nginx) does the upstream TLS:
  Python plain_relay adapter (plan §2.5, tls_mode="plain")
     - one upstream connection per accepted connection (1:1 → preserves the eIM pid)
     - traces clear text into logs/proxy_*/ (bench events; no converter needed)
-    - rewrites path / Content-Type / X-Admin-Protocol (gate E2)
+    - no HTTP rewrite: the card's contract matches the eIM (§4)
     - connects UPSTREAM over TLS (option B) to the eIM
     ▼
  onomondo-eim-cpp  ESipa HTTPS on 127.0.0.1:8000 (K4)
@@ -207,17 +193,15 @@ Secrets live only under `$IPAE_LAB_SECRETS` (plan §3.2); the pre-commit hook an
 
 ## 7. ASSUMED items (defaults taken; reverse any by telling the executor)
 
-1. **Gate = E2** (adapter rewrites), not E1. (§4)
-2. **eIM built with `-DCPPHTTPLIB_KEEPALIVE_TIMEOUT_SECOND=600`**. (§5)
-3. **No client certificate from the card** and **no TLS resumption** until the
+1. **eIM built with `-DCPPHTTPLIB_KEEPALIVE_TIMEOUT_SECOND=600`**. (§5)
+2. **No client certificate from the card** and **no TLS resumption** until the
    real log says otherwise; nginx `ssl_verify_client off`, session cache mirrors
    the Python bench. (§1)
-4. **nginx binds the address Acrylic returns for `localhost.des.com`**
+3. **nginx binds the address Acrylic returns for `localhost.des.com`**
    (127.0.0.1 unless the author uses the LAN IP). (§3)
 
 ## 8. Questions worth a direct answer before Phase 4
 
-- Confirm the gate decision **E2** (adapter) vs **E1** (patch the eIM C++).
 - Supply the lab **CA files** for `pki.py import-ca` (mounting A), or confirm
   the card's anchor is a CA you still hold; then paste the `read_eim_config.py`
   fingerprint here so `pki.py check` can verify "this CA = this card".
@@ -241,6 +225,231 @@ python -m ipae_terminal_proxy proxy --tls-mode plain   # the §2.5 capture adapt
 
 (The njs converter `tools/nginx_trace_to_proxy.py --follow` is only needed on
 P1/P2; on P3 the adapter writes the `logs/proxy_*` folder directly.)
+
+---
+
+## 10. Phase 1 — PKI import, secrets layout, doctor (delivered)
+
+Plan §4 Phase 1 steps 1, 3 and 4 are done in the repository; step 2 (import the
+**real** CA, issue the real K2) is a **laptop action**: the CA key never leaves it.
+
+Delivered:
+
+- `tools/git-hooks/pre-commit`, installed with `git config core.hooksPath
+  tools/git-hooks` (do the same on the laptop): refuses staged `*.key` / `*.p12`
+  / `*.pfx` by name and any PEM private-key armor by content. Verified against a
+  force-added `.key`, an armored `.txt`, a clean file, and itself.
+- `.gitignore`: `secrets/*` (except `README.md` and `*.example*`), `*.key`,
+  `*.pem`, `*.p12`, `*.pfx`, `*.der`, `certs tls/`, `certs/` (`logs/` already).
+- `secrets/README.md` (= plan §3.1 + §3.2) and `secrets/MANIFEST.example.toml`
+  (placeholder; replace with the real public manifest once filled).
+- `tools/pki.py`: `import-ca`, `init-ca --i-know-this-reloads-the-card`,
+  `issue-leaf` (K2 via `tls_certs.issue_leaf`, split into `.crt` + `.key` 0600),
+  `export-der`, `fingerprint`, `manifest`, `check`, `backup`. Refuses: a secrets
+  dir inside the repository, overwriting or regenerating an anchor, re-issuing
+  K2 without `--force`, mountings B/C (A is the chosen one).
+- `tools/secrets_doctor.py`: K1–K5 / `eim.lab.json` / nginx table ending in
+  PASS or FAIL; `--strict` (every WARN fails) for Phase 4.
+- `tests/test_pki.py`: profile (the `test_tls_certs` assertions plus extension
+  order and criticality), `check` FAILS on a 3-level chain and on a leaf with
+  basicConstraints, key/permission hygiene, manifest round-trip, doctor
+  PASS/FAIL paths, the hook, and "no key material tracked in git".
+
+Design notes:
+
+- **Leaves come from `tls_certs.issue_leaf`, unchanged** (plan §3.3). The anchor
+  builder in `init-ca` is pki.py's own rather than `ensure_ca`: the CA that
+  `ensure_ca` generates has no SubjectKeyIdentifier, and OpenSSL 3 / Python 3.13
+  (whose `ssl.create_default_context()` is X509-strict by default) rejects such a
+  CA with "Missing Subject Key Identifier". That same strictness is why two
+  **pre-existing** tests in `tests/test_tls_mitm.py` fail in this environment
+  (`test_double_tls_forwards_and_decrypts`,
+  `test_plaintext_and_http_events_are_logged`) — they failed before any change of
+  this work; `tls_mitm.py` / `tls_certs.py` are out of scope and are left as found.
+  The card does not need an SKI: `pki.py check` and `secrets_doctor` only WARN
+  when an imported anchor lacks one, and `check` verifies the leaf signature with
+  `cryptography` directly. Phase 2's `fake_ipae.py` must not use strict mode either.
+- `init-ca` sets `basicConstraints pathLen=0`: the anchor signs leaves only,
+  so mounting A (depth-1) holds by construction.
+- Mountings B/C would need a self-signed variant of the leaf profile (plan §3.3
+  suggests an `issuer=self` addition to `tls_certs.py`); that file is out of
+  scope here and the card's anchor is a CA, so they are not implemented.
+
+Hardening after an adversarial review (five independent lenses, 32 raw findings,
+each verified by three skeptics; the real and proportionate ones were applied):
+
+- Private files are created 0600 from the first byte (`os.open` + `fchmod`; no
+  chmod-after-write window); a chmod failure is an error, never silent. On
+  Windows the tools apply the owner-only `icacls` ACL themselves and the doctor
+  reads it back.
+- `issue-leaf` restricts the temporary cert+key bundle at once and fails loudly
+  if it cannot remove it; leaf names are validated (`anchor`/`manifest` reserved,
+  only host-name characters); read-only commands never create the secrets dir.
+- `IPAE_LAB_SECRETS` is validated (quotes stripped, `%VAR%` / relative refused);
+  `export-der`/`backup` refuse a target inside the repository; `import-ca`
+  explains an encrypted key instead of a traceback.
+- `check` is stricter: the full extension criticality map, back-dating ≥ 300 days
+  (the profile uses 400), no non-certificate block in the `.crt`, AKI compared to
+  the anchor's real SKI; `manifest`/`check`/`doctor` know the card's `eimFqdn`
+  (`--card-fqdn`), and `--strict` fails when the card's fingerprint or FQDN is not
+  recorded. The doctor survives a malformed manifest (a FAIL row, not a crash).
+- Hooks: `.gitattributes` pins LF (a CRLF checkout on Git for Windows would
+  break them and refuse every commit — the one HIGH finding); NUL bytes are
+  stripped and `grep -a` used so a UTF-16 copy of a key is caught; `*.der`,
+  `*.key.*`, `*.p8`, `*.ppk`, `*.jks`, `*.age` refused by name; the age identity
+  marker refused by content; `--diff-filter` includes type changes; no marker
+  file (worktrees/submodules); `:./path` for odd names; a new `pre-push` hook
+  re-scans what leaves the laptop. Residual: binary key blobs under innocent
+  names, file names with newlines.
+- Not applied (not worth their code for a one-person lab, documented instead):
+  an ASN.1 sniffer in sh, newline-safe path handling.
+
+Laptop steps (Phase 1 step 2), in this order:
+
+```
+git config core.hooksPath tools/git-hooks
+set IPAE_LAB_SECRETS=%USERPROFILE%\.ipae-lab
+REM EITHER import the CA the card already trusts:
+python tools\pki.py import-ca <lab-ca.crt> <lab-ca.key>
+REM OR, if no CA exists yet, create one and load pki\anchor.der into the card yourself:
+python tools\pki.py init-ca --i-know-this-reloads-the-card
+python tools\read_eim_config.py                      REM eimFqdn + anchor fingerprint from the card
+python tools\pki.py issue-leaf --fqdn localhost.des.com
+python tools\pki.py manifest --fqdn localhost.des.com --card-fingerprint <fingerprint from the card>
+python tools\pki.py check --fqdn localhost.des.com --card-fingerprint <same>
+python tools\secrets_doctor.py --fqdn localhost.des.com   REM must end with PASS
+```
+
+Done-when status: `secrets_doctor.py` ends PASS for K1/K2 on a throw-away
+secrets dir in this environment; `git status` is clean of key material; the hook
+rejects a staged `.key`. The real PASS happens on the laptop once the CA is in.
+
+---
+
+## 11. Phase 2 — nginx TLS termination with a fake card and a fake eIM (delivered)
+
+Plan §4 Phase 2 steps 1–3 are done; step 4 ("done when") passed here on Linux
+with nginx 1.24.0 (Ubuntu, `libnginx-mod-stream`) and is reproducible on the
+laptop with `NGINX=C:\nginx\nginx.exe python -m pytest tests/test_nginx_loopback.py`.
+
+Delivered:
+
+- `nginx/settings.example.toml` (copy to `settings.toml`, git-ignored) and
+  `nginx/render.py` (stdlib): settings + `$IPAE_LAB_SECRETS` →
+  `$IPAE_LAB_SECRETS/nginx/{nginx.conf,esipa.conf}` plus a 0600 copy of K2 under
+  `nginx/certs/`. Refuses: writing under the repository; copying a private key
+  anywhere but `nginx/certs/`; a `.crt` holding more than one certificate or a
+  key; a `.key` that is not one. `--check` runs `nginx -t` and auto-detects a
+  dynamic stream module (Debian/Ubuntu builds) from `nginx -V`.
+- Templates `nginx/conf/nginx.conf.tmpl`, `esipa.stream.tmpl` (the `stream {}` +
+  JSON session `log_format` of plan §2.1), `esipa.server.tmpl` (one `server {}`
+  per FQDN; with several FQDNs the first is `default_server` and each gets
+  `server_name`, nginx ≥ 1.25.5), `vps-relay.stream.tmpl` (T1 only).
+- `nginx/README.md` (P3/P1/P2 recipes, loopback test, card-side checklist,
+  troubleshooting) and `nginx/docker-compose.yml` (P2; not exercised here).
+- `tools/fake_eim.py`: the eIM contract of §4 (400 on a wrong admin protocol for
+  every POST, 415 on a wrong content type, 501 for `/gsma/rsp2/esipa/*`, 200 with
+  `BF4F03020101` for a GetEimPackageRequest, 204 for a notification), 5 s
+  keep-alive, the TCP peer id logged per connection and echoed in
+  `X-Fake-Eim-Peer`; optional TLS to stand in for option B.
+- `tools/fake_ipae.py`: TLS 1.2 / C02B / P-256 client, SNI or not, trusting the
+  anchor only and applying the card's **depth-1 policy** (refuses a presented
+  chain longer than one certificate); replays the samples' GetEimPackage and
+  HandleNotification bodies with the confirmed headers on one connection, with a
+  pause. Reports a refusal uniformly (`refused_at: handshake | policy`).
+- `tests/test_render.py` (11) and `tests/test_nginx_loopback.py` (6, skipped
+  without nginx): TLS 1.2 + C02B; two requests → **one** upstream connection
+  (same peer id at the eIM); no-SNI → same leaf; 3-level chain refused; a wrong
+  anchor fails the handshake and shows in `error.log` / `sessions.jsonl`;
+  `nginx -t` passes.
+
+Observed while testing (keep in mind on the laptop):
+
+- The anchor `init-ca` makes carries `pathLen=0`, so a 3-level chain already
+  fails OpenSSL verification **during the handshake**. With an **imported** CA
+  that has no pathLen, OpenSSL accepts anchor → intermediate → leaf; only the
+  client's depth-1 check (what the card does) refuses it. Both cases are tested.
+- A bare TCP connect/close on :443 (a port probe) leaves a `status: 500` line
+  with an empty `ssl_server_name` in `sessions.jsonl`. Harmless; documented.
+- Debian/Ubuntu nginx needs `libnginx-mod-stream` and a `load_module` line;
+  nginx.org Linux packages and the Windows build have stream compiled in.
+
+Laptop steps (Phase 2):
+
+```
+copy nginx\settings.example.toml nginx\settings.toml   REM then edit listen / upstream / log_dir
+python nginx\render.py --check --nginx C:\nginx\nginx.exe
+C:\nginx\nginx.exe -p %IPAE_LAB_SECRETS%\nginx -c %IPAE_LAB_SECRETS%\nginx\nginx.conf
+python tools\fake_eim.py --listen 127.0.0.1:8081           REM stands in for the adapter/eIM until Phase 3
+python tools\fake_ipae.py --fqdn localhost.des.com --connect 127.0.0.1:443 --anchor %IPAE_LAB_SECRETS%\pki\anchor.crt
+openssl s_client -connect 127.0.0.1:443 -tls1_2 -cipher ECDHE-ECDSA-AES128-GCM-SHA256 -servername localhost.des.com
+```
+
+---
+
+## 12. Phase 3 — Capture compatible with ipae-xplorer (delivered)
+
+Plan §4 Phase 3: step 5 (P3 → the §2.5 adapter) is the author's path; steps 1–4
+(njs filter + converter, P1/P2) were built and tested here as well, because an
+njs-capable nginx was available (Ubuntu `libnginx-mod-stream-js` 0.8.2).
+
+### P3 — the Python capture adapter (`proxy.tls_mode = "plain"`)
+
+- `ipae_terminal_proxy/proxy/plain_relay.py` (new): one accepted clear-text
+  connection from nginx → **one** eIM connection (1:1, the eIM's session key is
+  the TCP peer), traced with the bench's own `_pump` + `HttpTracer`
+  (`plaintext`, `request`/`headers`/`body`/`response`, `mitm_socket_closed`).
+  Upstream in TLS by default (**option B**, `plain_upstream_tls = true`,
+  verified against `mitm_upstream_ca_file` = K4) or in clear (option A). No HTTP
+  rewrite (§4). Optional PROXY-protocol v1 (`plain_proxy_protocol`, nginx
+  `proxy_protocol on;`) puts the card's `addr:port` in `mitm_start.client`.
+- The only changes to the existing proxy: `tls_mode = "plain"` in `config.py`
+  (+ two `plain_*` fields), the `--tls-mode plain` CLI choice, and a dispatch in
+  `server.py` before the TLS classification. `modem/`, `dns.py`, `tls_relay.py`,
+  `tls_mitm.py`, `tls_certs.py` untouched.
+- Events: `mitm_start` (`cert_mode: "nginx"`), `mitm_client_handshake`
+  (`result: success`, `terminated_by: "nginx"`, no version/cipher — the web app
+  shows "Established"), real `mitm_upstream_handshake`. The card-side TLS facts
+  (version, cipher, SNI, failed handshakes) live in nginx's `sessions.jsonl` /
+  `error.log`; the converter below turns them into bench events.
+- `nginx/adapter.example.toml` (copy to `nginx/adapter.toml`, git-ignored) and
+  `tests/test_plain_relay.py` (9 tests, both upstream legs).
+
+### P1/P2 — capture inside nginx + converter
+
+- `nginx/njs/esipa_trace.js` (plan §2.3): `js_filter` writing one JSON line per
+  event into `<log_dir>/nginx/trace.jsonl` (`connection`, `client_hello` /
+  `sni_fallback`, `mitm_start`, `mitm_client_handshake` with real
+  `$ssl_protocol`/`$ssl_cipher`, `connect`, `mitm_upstream_handshake`,
+  `plaintext` hex upper-case, `mitm_socket_closed`). `render.py` adds the
+  `js_import`, `js_var $esipa_trace_file`, `js_var $esipa_upstream_tls` and
+  `load_module` lines when `capture = "njs"`.
+- `tools/nginx_trace_to_proxy.py` (plan §2.4): `--once` / `--follow` over
+  `trace.jsonl` + `sessions.jsonl` + `error.log` → a genuine `logs/proxy_*`
+  folder via `configure_logging("proxy")`; `plaintext` chunks are fed to one
+  `HttpTracer` per (connection, direction); sessions without a trace (failed
+  handshakes, probes, capture = adapter/none) yield `connection`,
+  `client_hello`, `mitm_client_handshake` success/failure (error text from
+  `SSL_do_handshake() failed … alert …`), `connection_closed`. Session id = the
+  nginx run id. `tests/test_converter.py` (4) and the end-to-end check inside
+  `tests/test_nginx_loopback.py::test_njs_filter_traces_the_clear_text`.
+
+Observed while testing:
+
+- Started as root, nginx runs its workers as `nobody`, which cannot write the
+  trace into a private `log_dir` → new `[nginx].user` setting (linux/docker).
+- On P3 the adapter already writes a `logs/proxy_*` folder; a live converter
+  would create a **newer** one that the web app's bridge would pick instead.
+  Run the converter with a separate root (`--log-dir logs-nginx`) or `--once`
+  after the trial, and open that folder by hand for the TLS details.
+
+Laptop steps (Phase 3, P3):
+
+```
+copy nginx\adapter.example.toml nginx\adapter.toml       REM edit mitm_upstream_ca_file (K4), ports
+python -m ipae_terminal_proxy.cli proxy --config nginx\adapter.toml       REM listens on 127.0.0.1:8081
+python tools\nginx_trace_to_proxy.py --follow --nginx-dir <log_dir>\nginx --log-dir logs-nginx   REM TLS facts, separate root
+```
 
 ---
 

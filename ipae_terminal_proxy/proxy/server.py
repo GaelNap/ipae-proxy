@@ -12,6 +12,7 @@ import time
 
 from ..logging_setup import configure_logging, get_logger
 from .dns import build_dns_response, is_probably_dns
+from .plain_relay import plain_relay
 from .tls_mitm import mitm_tls
 from .tls_relay import is_tls_client_hello, relay_tls
 
@@ -120,6 +121,13 @@ class ProxyServer:
         pending = b""
         try:
             while True:
+                # Mode "plain" (banc nginx, plan §2.5) : nginx a deja termine le
+                # TLS, tout ce qui arrive est du clair a relayer vers l'eIM.
+                if self.proxy_cfg.tls_mode == "plain":
+                    plain_relay(conn, self.proxy_cfg, self.state)
+                    self.log.event("connection_closed", addr=str(addr))
+                    break
+
                 # Classification non destructive tant qu'aucun message n'est en
                 # cours de reassemblage.
                 if not pending:

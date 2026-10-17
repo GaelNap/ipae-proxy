@@ -92,7 +92,12 @@ class ProxyConfig:
     # --- Terminaison TLS -------------------------------------------------
     # "mitm"  : deux connexions TLS (le proxy dechiffre et journalise le clair)
     # "relay" : relais d'octets, TLS bout-en-bout eUICC <-> eIM (repli)
+    # "plain" : nginx a termine le TLS de la carte (banc nginx, plan §2.5) ; le
+    #           proxy recoit le clair, ouvre UNE connexion eIM par connexion,
+    #           journalise, et remonte en TLS (option B) ou en clair (option A)
     tls_mode: str = "mitm"
+    plain_upstream_tls: bool = True          # mode "plain" : TLS vers l'eIM (verifie via mitm_upstream_ca_file)
+    plain_proxy_protocol: bool = False       # mode "plain" : nginx `proxy_protocol on` (adresse de la carte dans les logs)
     peek_poll_s: float = 0.01                # attente entre deux MSG_PEEK
     peek_timeout_s: float = 1.0              # budget pour reunir les 1ers octets
 
@@ -421,7 +426,7 @@ def _validate(cfg: Config) -> None:
     _validate_tls(cfg.proxy)
 
 
-_VALID_TLS_MODES = {"mitm", "relay"}
+_VALID_TLS_MODES = {"mitm", "relay", "plain"}
 _VALID_CERT_MODES = {"ca", "static"}
 _VALID_KEY_TYPES = {"ec", "rsa"}
 

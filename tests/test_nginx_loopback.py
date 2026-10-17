@@ -195,6 +195,19 @@ def lab_unconstrained(tmp_path):
     lab.close()
 
 
+NJS_MODULE = Path(render._DEFAULT_NJS_MODULE["linux"])
+
+
+@pytest.fixture
+def lab_njs(tmp_path):
+    """P1/P2: the njs filter captures the clear text inside nginx (plan §2.3)."""
+    if not NJS_MODULE.exists():
+        pytest.skip(f"no njs stream module at {NJS_MODULE}")
+    lab = Lab(tmp_path, capture="njs")
+    yield lab
+    lab.close()
+
+
 def _ok_sessions(lab: Lab, sni: str | None = None) -> list[dict]:
     """Completed sessions (status 200). The readiness probe of _wait_listening is a bare
     TCP connect/close and leaves a status-500 line with an empty SNI: filter it out."""
@@ -319,6 +332,57 @@ def test_three_level_chain_is_refused_by_policy_with_an_unconstrained_anchor(lab
     assert res["chain_len"] == 2
     assert "depth-1" in res["refuse_reason"]
     assert res["responses"] == []
+
+
+def test_njs_filter_traces_the_clear_text(lab_njs):
+    lab = lab_njs
+    res = fake_ipae.run(FQDN, ("127.0.0.1", lab.port), lab.anchor, sni=True, pause_s=0.2)
+    assert not res["refused"], res
+    assert [r["status"] for r in res["responses"]] == [200, 204]
+
+    events = _wait_for(lambda: [e for e in lab.trace() if e["event"] == "mitm_socket_closed"]
+                       and lab.trace(), what="trace.jsonl complete")
+    names = [e["event"] for e in events]
+    assert names[:6] == ["connection", "client_hello", "mitm_start", "mitm_client_handshake",
+                         "connect", "mitm_upstream_handshake"]
+    assert names[-1] == "mitm_socket_closed"
+    by_name = {e["event"]: e for e in events}
+    assert by_name["client_hello"]["sni"] == FQDN
+    hs = by_name["mitm_client_handshake"]
+    assert hs["result"] == "success" and hs["tls_version"] == "TLSv1.2"
+    assert hs["cipher"] == "ECDHE-ECDSA-AES128-GCM-SHA256" and hs["session_reused"] is False
+    assert by_name["mitm_start"]["target"] == f"127.0.0.1:{lab.eim.address[1]}"
+    assert by_name["mitm_upstream_handshake"]["mode"] == "plain"
+    assert all(e["connection"] == events[0]["connection"] and e["run_id"] for e in events)
+
+    plain = [e for e in events if e["event"] == "plaintext"]
+    up = b"".join(bytes.fromhex(e["hex"]) for e in plain if e["direction"] == "IPAe_TO_EIM")
+    down = b"".join(bytes.fromhex(e["hex"]) for e in plain if e["direction"] == "EIM_TO_IPAe")
+    assert up.startswith(b"POST /gsma/rsp2/asn1 HTTP/1.1\r\n") and up.count(b"POST ") == 2
+    assert b"X-Admin-Protocol: gsma/rsp/v2.1.0" in up
+    assert down.startswith(b"HTTP/1.1 200 OK") and b"HTTP/1.1 204" in down
+    assert bytes.fromhex("BF4F03020101") in down
+    assert all(e["length"] == len(bytes.fromhex(e["hex"])) <= 8192 for e in plain)
+    assert all(e["hex"] == e["hex"].upper() for e in plain), "the bench writes upper-case hex"
+
+    # End to end: the converter turns this real trace into a bench run folder.
+    import logging
+    import nginx_trace_to_proxy as conv
+    _wait_for(lambda: _ok_sessions(lab, FQDN), what="the session line")
+    run_dir = conv.start_run(lab.tmp / "bench-logs", "DEBUG", console=False)
+    conv.convert_once(lab.logs / "nginx")
+    for h in logging.getLogger("ipae").handlers:
+        h.flush()
+    out = [json.loads(l) for l in (run_dir / "proxy.jsonl").read_text().splitlines() if l]
+    http = [e for e in out if e["component"] == "HTTP"]
+    assert [e["event"] for e in http if e["event"] in ("request", "response")] == \
+        ["request", "response", "request", "response"]
+    assert all(e["path"] == "/gsma/rsp2/asn1" for e in http if e["event"] == "request")
+    assert [e["status"] for e in http if e["event"] == "response"] == ["200", "204"]
+    assert any(e["event"] == "body" and e.get("hex") == "BF4F03020101" for e in http)
+    assert any(e["event"] == "connection_closed" and e.get("status") == 200 for e in out)
+    assert {e["session_id"] for e in out if e["event"] not in ("listen", "configured")} == \
+        {events[0]["run_id"]}
 
 
 def test_wrong_anchor_fails_the_handshake(lab, tmp_path):
